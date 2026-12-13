@@ -183,6 +183,7 @@ window.KGGeom = (function () {
 
   function deg2rad(d) { return d * Math.PI / 180; }
   function rad2deg(r) { return r * 180 / Math.PI; }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function fmt(n) { return (Math.round(n * 10) / 10).toFixed(1); }
 
   return {
@@ -191,6 +192,6 @@ window.KGGeom = (function () {
     footOnLine2, intersectLines2, rotate2, extendSeg2,
     v3, add3, sub3, scale3, dot3, cross3, len3, dist3, norm3,
     makeMonge, solvePointOnPlane, planeNormal, orientFacesOutward, computeEdgeVisibility,
-    deg2rad, rad2deg, fmt
+    deg2rad, rad2deg, clamp, fmt
   };
 })();
