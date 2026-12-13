@@ -832,3 +832,9 @@ button:active { transform: translateY(1px); }
     border-top: 1px solid var(--border);
   }
 }
+
+.pmsg { font-size: 12px; line-height: 1.45; margin-top: 6px; padding: 5px 9px; border-radius: 6px; border: 1px solid var(--border); }
+.pmsg.err { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+.pmsg.warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.45); color: #fbbf24; }
+.pmsg.info { background: rgba(59, 130, 246, 0.10); border-color: rgba(59, 130, 246, 0.35); color: #93c5fd; }
+.solve-notes { margin-top: 8px; max-width: 760px; }
