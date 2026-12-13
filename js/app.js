@@ -174,7 +174,7 @@
     }
     const parsed = Parser.parse(raw);
     const ptKeys = Object.keys(parsed.points || {});
-    const isOk = parsed.type !== 'unknown';
+    const isOk = parsed.type !== 'unknown' && !(parsed.errors && parsed.errors.length);
 
     const chips = [];
     chips.push(`<span class="pchip ${isOk ? 'ok' : 'warn'}">${parsed.label}</span>`);
@@ -191,7 +191,12 @@
     if (parsed.v) chips.push(`<span class="pchip">v = ${parsed.v} mm</span>`);
     if (parsed.rotAngle !== undefined) chips.push(`<span class="pchip">φ = ${parsed.rotAngle}°</span>`);
 
-    parsePreview.innerHTML = `<div class="preview-chips">${chips.join('')}</div>`;
+    const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const msgs = [];
+    (parsed.errors || []).forEach(t => msgs.push(`<div class="pmsg err">✗ ${esc(t)}</div>`));
+    (parsed.warnings || []).forEach(t => msgs.push(`<div class="pmsg warn">⚠ ${esc(t)}</div>`));
+    (parsed.notes || []).forEach(t => msgs.push(`<div class="pmsg info">ℹ ${esc(t)}</div>`));
+    parsePreview.innerHTML = `<div class="preview-chips">${chips.join('')}</div>${msgs.join('')}`;
     parsePreview.classList.remove('hidden');
   }
 
@@ -211,7 +216,7 @@
 
   // ==================== 3. SOLVE ROUTER ====================
   function runSolver(parsed) {
-    if (parsed.type === 'double_transformation' || parsed.type === 'rotation_frontala') {
+    if (parsed.type === 'double_transformation' || parsed.type === 'rotation_frontala' || parsed.type === 'rotation_horizontala') {
       return window.KGSolverTransformacija.solve(parsed);
     }
     if (
@@ -226,10 +231,39 @@
     throw new Error('Nisam prepoznao tip zadatka. Provjeri da li tekst sadrži tip tijela (kocka/heksaedar, piramida, tetraedar, prizma, oktaedar, valjak, konus) i koordinate, ili izaberi jedan od UNTZ rokova sa desne strane.');
   }
 
+  function renderNotices(list) {
+    let box = document.getElementById('solve-notes');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'solve-notes';
+      box.className = 'solve-notes';
+      studioTitle.parentNode.appendChild(box);
+    }
+    const e = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    box.innerHTML = list.map(n => `<div class="pmsg ${n.level}">${n.level === 'warn' ? '⚠' : 'ℹ'} ${e(n.text)}</div>`).join('');
+    box.style.display = list.length ? 'block' : 'none';
+  }
+
   function launchSolution(parsed, preserveStep) {
     const sol = runSolver(parsed);
     appState.parsed = parsed;
     appState.solution = sol;
+
+    // Provjera: sve što se crta mora stati na A3 (420×297)
+    let outside = 0;
+    sol.steps.forEach(st => {
+      const p = st.prim;
+      if (!p) return;
+      [['x1', 'y1'], ['x2', 'y2'], ['x', 'y'], ['cx', 'cy']].forEach(([a, b]) => {
+        if (p[a] !== undefined && (p[a] < 0 || p[a] > G.A3_W || p[b] < 0 || p[b] > G.A3_H)) outside++;
+      });
+    });
+    const notices = [];
+    (parsed.warnings || []).forEach(t => notices.push({ level: 'warn', text: t }));
+    (sol.notes || []).filter(n => n.level === 'warn').forEach(n => notices.push(n));
+    (parsed.notes || []).forEach(t => notices.push({ level: 'info', text: t }));
+    if (outside) notices.push({ level: 'warn', text: `${outside} elemenata crteža izlazi izvan A3 formata — pomjeri ishodište O u zadatku.` });
+    renderNotices(notices);
 
     studioTitle.textContent = sol.title || parsed.label;
     studioBadge.textContent = `A3 · O(${parsed.origin.ox}, ${parsed.origin.oy}) mm · ${sol.steps.length} koraka`;
@@ -255,8 +289,8 @@
     }
     try {
       const parsed = Parser.parse(raw);
-      if (parsed.type === 'unknown') {
-        inputError.textContent = 'Nisam uspio prepoznati tip zadatka. Navedi tijelo (kocka, piramida, tetraedar, prizma, valjak, konus) i koordinate tačaka/ravnine.';
+      if (parsed.errors && parsed.errors.length) {
+        inputError.innerHTML = parsed.errors.map(t => '✗ ' + String(t).replace(/</g, '&lt;')).join('<br>');
         return;
       }
       inputError.textContent = '';
