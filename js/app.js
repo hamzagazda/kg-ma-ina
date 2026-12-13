@@ -240,6 +240,7 @@
       studioTitle.parentNode.appendChild(box);
     }
     const e = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    list = list.filter((n, i) => list.findIndex(m => m.text === n.text) === i);
     box.innerHTML = list.map(n => `<div class="pmsg ${n.level}">${n.level === 'warn' ? '⚠' : 'ℹ'} ${e(n.text)}</div>`).join('');
     box.style.display = list.length ? 'block' : 'none';
   }
