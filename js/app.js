@@ -1,8 +1,9 @@
 /* ==========================================================================
-   app.js — Kontroler aplikacije:
+   app.js — Kontroler aplikacije (Mobile-First + Desktop):
    1) Gate pitanje: "Ko je otac?" -> prihvata hamza / Hamza
-   2) Unos zadatka: "Šta si dobio u prvom zadatku?" (+ Zadatak 2 i UNTZ rokovi)
-   3) A3 Studio: korak po korak (1 korak = 1 linija), parametri, prečice
+   2) Unos zadatka: čitljiv pregled koordinata, Zalijepi, pretraga rokova
+   3) A3 Studio: 1 korak = 1 linija, double-tap ivice, preskakanje faza i ±5,
+      bottom sheetovi za korake/alate/parametre i live A3 validacija
    ========================================================================== */
 
 (function () {
@@ -10,24 +11,34 @@
   const Parser = window.KGParser;
   const Presets = window.KGPresets || [];
 
-  // DOM references
+  // Screens
   const gateScreen = document.getElementById('gate-screen');
   const inputScreen = document.getElementById('input-screen');
   const studioScreen = document.getElementById('studio-screen');
 
+  // Gate DOM
   const gateForm = document.getElementById('gate-form');
   const gateInput = document.getElementById('gate-input');
   const gateError = document.getElementById('gate-error');
 
+  // Input DOM
   const taskPromptHeading = document.getElementById('task-prompt-heading');
+  const inputGrid = document.querySelector('.input-grid');
   const taskTextarea = document.getElementById('task-textarea');
   const parsePreview = document.getElementById('parse-preview');
+  const inputHelper = document.getElementById('input-helper');
   const inputError = document.getElementById('input-error');
   const btnSolve = document.getElementById('btn-solve');
   const btnClear = document.getElementById('btn-clear');
+  const btnPaste = document.getElementById('btn-paste');
+  const btnOpenPresetsMobile = document.getElementById('btn-open-presets-mobile');
   const presetsList = document.getElementById('presets-list');
   const presetsCount = document.getElementById('presets-count');
+  const presetSearch = document.getElementById('preset-search');
+  const mviewPresetsBadge = document.getElementById('mview-presets-badge');
 
+  // Studio DOM
+  const studioBody = document.getElementById('studio-body');
   const btnBackInput = document.getElementById('btn-back-input');
   const studioTitle = document.getElementById('studio-title');
   const studioBadge = document.getElementById('studio-badge');
@@ -35,6 +46,25 @@
   const hudCursor = document.getElementById('hud-cursor');
   const hudZoom = document.getElementById('hud-zoom');
 
+  // Topbar & Canvas overlays
+  const btnNoticesPill = document.getElementById('btn-notices-pill');
+  const noticesPillCount = document.getElementById('notices-pill-count');
+  const btnOpenStepsTop = document.getElementById('btn-open-steps-top');
+  const topStepPill = document.getElementById('top-step-pill');
+  const btnMobileTools = document.getElementById('btn-mobile-tools');
+
+  const tapFeedbackLeft = document.getElementById('tap-feedback-left');
+  const tapFeedbackRight = document.getElementById('tap-feedback-right');
+  const tapLabelLeft = document.getElementById('tap-label-left');
+  const tapLabelRight = document.getElementById('tap-label-right');
+  const tapFeedbackCenter = document.getElementById('tap-feedback-center');
+  const gestureHint = document.getElementById('gesture-hint');
+
+  const btnCanvasFocus = document.getElementById('btn-canvas-focus');
+  const btnCanvasFit = document.getElementById('btn-canvas-fit');
+  const btnCanvasExpand = document.getElementById('btn-canvas-expand');
+
+  // Desktop topbar controls
   const chkGrid = document.getElementById('chk-grid');
   const chkBorder = document.getElementById('chk-border');
   const chkDimPrev = document.getElementById('chk-dim-prev');
@@ -46,23 +76,61 @@
   const btnExportSvg = document.getElementById('btn-export-svg');
   const btnPrint = document.getElementById('btn-print');
 
+  // Inspector / Step Dock DOM
+  const solveNotes = document.getElementById('solve-notes');
+  const btnPhaseChip = document.getElementById('btn-phase-chip');
   const stepPhase = document.getElementById('step-phase');
+  const btnToggleDetails = document.getElementById('btn-toggle-details');
+  const stepDetailsBody = document.getElementById('step-details-body');
+  const btnStepCounter = document.getElementById('btn-step-counter');
   const stepCounter = document.getElementById('step-counter');
   const stepTitle = document.getElementById('step-title');
   const stepDesc = document.getElementById('step-desc');
   const stepMetrics = document.getElementById('step-metrics');
+
   const btnFirst = document.getElementById('btn-first');
   const btnPrev = document.getElementById('btn-prev');
   const btnPlay = document.getElementById('btn-play');
+  const iconPlay = document.getElementById('icon-play');
+  const iconPause = document.getElementById('icon-pause');
+  const playLabel = document.getElementById('play-label');
   const btnNext = document.getElementById('btn-next');
   const btnLast = document.getElementById('btn-last');
+  const btnPrevPhase = document.getElementById('btn-prev-phase');
+  const btnNextPhase = document.getElementById('btn-next-phase');
+  const btnSkipBack5 = document.getElementById('btn-skip-back5');
+  const btnSkipFwd5 = document.getElementById('btn-skip-fwd5');
   const stepSlider = document.getElementById('step-slider');
+  const phaseStrip = document.getElementById('phase-strip');
   const stepsList = document.getElementById('steps-list');
   const stepsTotalBadge = document.getElementById('steps-total-badge');
 
+  // Desktop params drawer
   const paramsDrawer = document.getElementById('params-drawer');
   const paramsFields = document.getElementById('params-fields');
   const btnApplyParams = document.getElementById('btn-apply-params');
+
+  // Mobile Bottom Sheets
+  const sheetBackdrop = document.getElementById('sheet-backdrop');
+  const stepsSheet = document.getElementById('steps-sheet');
+  const sheetStepsSub = document.getElementById('sheet-steps-sub');
+  const sheetPhaseChips = document.getElementById('sheet-phase-chips');
+  const sheetStepsList = document.getElementById('sheet-steps-list');
+
+  const toolsSheet = document.getElementById('tools-sheet');
+  const sheetToolsSub = document.getElementById('sheet-tools-sub');
+  const sheetNotices = document.getElementById('sheet-notices');
+  const mchkGrid = document.getElementById('mchk-grid');
+  const mchkBorder = document.getElementById('mchk-border');
+  const mchkDimPrev = document.getElementById('mchk-dim-prev');
+  const mbtnZoomOut = document.getElementById('mbtn-zoom-out');
+  const mbtnZoomIn = document.getElementById('mbtn-zoom-in');
+  const mbtnZoomFit = document.getElementById('mbtn-zoom-fit');
+  const mbtnZoomFocus = document.getElementById('mbtn-zoom-focus');
+  const mbtnExportSvg = document.getElementById('mbtn-export-svg');
+  const mbtnPrint = document.getElementById('mbtn-print');
+  const mparamsFields = document.getElementById('mparams-fields');
+  const mbtnApplyParams = document.getElementById('mbtn-apply-params');
 
   // App state
   const appState = {
@@ -70,34 +138,114 @@
     activeSlot: 1,
     slotTexts: { 1: '', 2: '' },
     presetCategory: 'all',
+    presetQuery: '',
+    mobileInputView: 'editor',
     parsed: null,
     solution: null,
+    phases: [],
     currentStep: 0,
-    playTimer: null
+    playTimer: null,
+    activeSheet: null, // 'steps' | 'tools' | null
+    detailsExpanded: false,
+    canvasExpanded: false,
+    hintDismissed: false,
+    tapTimers: { left: null, right: null, center: null, hint: null }
   };
 
-  // Initialize A3 renderer
+  function escHtml(t) {
+    return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function normSearch(s) {
+    return String(s || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd');
+  }
+
+  function haptic(ms) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(ms || 10);
+    } catch (_) {}
+  }
+
+  function dismissGestureHint() {
+    if (appState.hintDismissed) return;
+    appState.hintDismissed = true;
+    gestureHint.classList.add('fade-out');
+  }
+
+  function flashEdgeFeedback(zone, streakCount) {
+    dismissGestureHint();
+    const el = zone === 'right' ? tapFeedbackRight : tapFeedbackLeft;
+    const lbl = zone === 'right' ? tapLabelRight : tapLabelLeft;
+    lbl.textContent = zone === 'right' ? `+${streakCount}` : `−${streakCount}`;
+
+    el.classList.remove('active');
+    void el.offsetWidth;
+    el.classList.add('active');
+
+    clearTimeout(appState.tapTimers[zone]);
+    appState.tapTimers[zone] = setTimeout(() => {
+      el.classList.remove('active');
+    }, 520);
+  }
+
+  function flashCenterFeedback(mode) {
+    dismissGestureHint();
+    tapFeedbackCenter.textContent = mode === 'focus' ? 'Fokus crteža' : 'Cijeli A3 papir';
+    tapFeedbackCenter.classList.remove('active');
+    void tapFeedbackCenter.offsetWidth;
+    tapFeedbackCenter.classList.add('active');
+    clearTimeout(appState.tapTimers.center);
+    appState.tapTimers.center = setTimeout(() => {
+      tapFeedbackCenter.classList.remove('active');
+    }, 750);
+  }
+
+  // Initialize A3 renderer with touch & double-tap callbacks
   const renderer = window.KGRenderer.create(svgHost, {
     onCursorMove(xMm, yMm) {
       if (xMm >= 0 && xMm <= G.A3_W && yMm >= 0 && yMm <= G.A3_H) {
-        hudCursor.textContent = `A3 kursor: X = ${G.fmt(xMm)} mm, Y = ${G.fmt(yMm)} mm`;
+        hudCursor.textContent = `X ${G.fmt(xMm)} · Y ${G.fmt(yMm)} mm`;
       } else {
-        hudCursor.textContent = 'A3 kursor: van papira';
+        hudCursor.textContent = 'Van papira';
       }
     },
     onZoomChange(pct) {
-      hudZoom.textContent = `Zum: ${pct}%`;
+      hudZoom.textContent = `${pct}%`;
+    },
+    onEdgeDoubleTap(zone, streakCount) {
+      if (!appState.solution) return;
+      stopPlay();
+      const delta = zone === 'right' ? 1 : -1;
+      const nextStep = G.clamp(appState.currentStep + delta, 0, appState.solution.steps.length);
+      if (nextStep !== appState.currentStep) {
+        goToStep(nextStep);
+        haptic(10);
+      } else {
+        haptic(25);
+      }
+      flashEdgeFeedback(zone, streakCount);
+    },
+    onCenterDoubleTap(mode) {
+      haptic(8);
+      flashCenterFeedback(mode);
     }
   });
 
   function showScreen(name) {
     stopPlay();
+    closeSheets();
     appState.activeScreen = name;
     gateScreen.classList.toggle('screen-active', name === 'gate');
     inputScreen.classList.toggle('screen-active', name === 'input');
     studioScreen.classList.toggle('screen-active', name === 'studio');
-    if (name === 'input') {
-      setTimeout(() => taskTextarea.focus(), 60);
+    if (name === 'studio' && !appState.hintDismissed) {
+      gestureHint.classList.remove('fade-out');
+      clearTimeout(appState.tapTimers.hint);
+      appState.tapTimers.hint = setTimeout(() => dismissGestureHint(), 4800);
     }
   }
 
@@ -107,9 +255,11 @@
     const ans = (gateInput.value || '').trim();
     if (ans === 'hamza' || ans === 'Hamza' || ans.toLowerCase() === 'hamza') {
       gateError.textContent = '';
+      haptic(12);
       showScreen('input');
     } else {
       gateError.textContent = 'Netačan odgovor. Pokušaj ponovo.';
+      haptic(30);
       gateInput.classList.remove('shake');
       void gateInput.offsetWidth;
       gateInput.classList.add('shake');
@@ -118,15 +268,49 @@
   });
 
   // ==================== 2. TASK INPUT & PRESETS ====================
+  function updateSlotDots() {
+    [1, 2].forEach(slot => {
+      const dot = document.querySelector(`[data-slot-dot="${slot}"]`);
+      if (dot) {
+        const hasVal = Boolean((appState.slotTexts[slot] || '').trim());
+        dot.classList.toggle('filled', hasVal);
+      }
+    });
+  }
+
+  function setMobileInputView(view) {
+    appState.mobileInputView = view;
+    if (inputGrid) inputGrid.dataset.activeMview = view;
+    document.querySelectorAll('.mview-tab').forEach(btn => {
+      const active = btn.dataset.mview === view;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+  }
+
+  document.querySelectorAll('.mview-tab').forEach(btn => {
+    btn.addEventListener('click', () => setMobileInputView(btn.dataset.mview));
+  });
+
+  if (btnOpenPresetsMobile) {
+    btnOpenPresetsMobile.addEventListener('click', () => setMobileInputView('presets'));
+  }
+
   document.querySelectorAll('.slot-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       appState.slotTexts[appState.activeSlot] = taskTextarea.value;
       appState.activeSlot = Number(btn.dataset.slot);
-      document.querySelectorAll('.slot-btn').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.slot-btn').forEach(b => {
+        const isActive = b === btn;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-selected', String(isActive));
+      });
       taskPromptHeading.textContent = appState.activeSlot === 1
         ? 'Šta si dobio u prvom zadatku?'
         : 'Šta si dobio u drugom zadatku?';
       taskTextarea.value = appState.slotTexts[appState.activeSlot] || '';
+      inputError.textContent = '';
+      updateSlotDots();
       updateParsePreview();
     });
   });
@@ -139,70 +323,128 @@
     });
   });
 
+  if (presetSearch) {
+    presetSearch.addEventListener('input', () => {
+      appState.presetQuery = presetSearch.value.trim();
+      renderPresets();
+    });
+  }
+
   function renderPresets() {
-    const filtered = Presets.filter(p => appState.presetCategory === 'all' || p.category === appState.presetCategory);
-    presetsCount.textContent = `${filtered.length} zadataka`;
+    if (mviewPresetsBadge) mviewPresetsBadge.textContent = String(Presets.length);
+    const q = normSearch(appState.presetQuery);
+    const filtered = Presets.filter(p => {
+      if (appState.presetCategory !== 'all' && p.category !== appState.presetCategory) return false;
+      if (!q) return true;
+      const hay = normSearch(`${p.title} ${p.source} ${p.text}`);
+      return hay.includes(q);
+    });
+
+    presetsCount.textContent = `${filtered.length} / ${Presets.length}`;
     presetsList.innerHTML = '';
 
+    if (!filtered.length) {
+      presetsList.innerHTML = `<div class="presets-empty">Nema zadataka za "${escHtml(appState.presetQuery)}".</div>`;
+      return;
+    }
+
     filtered.forEach(p => {
-      const card = document.createElement('button');
-      card.type = 'button';
+      const card = document.createElement('div');
       card.className = 'preset-card';
+      const catLabel = p.category === 'transformacija' ? 'Oblast 4' : 'Oblast 5';
+      const catClass = p.category === 'transformacija' ? 'cat-4' : 'cat-5';
+
       card.innerHTML = `
-        <div class="preset-card-top">
-          <span class="preset-title">${p.title}</span>
-          <span class="preset-src">${p.source}</span>
+        <button type="button" class="preset-card-body">
+          <div class="preset-card-top">
+            <span class="preset-cat ${catClass}">${catLabel}</span>
+            <span class="preset-src">${escHtml(p.source)}</span>
+          </div>
+          <div class="preset-title">${escHtml(p.title)}</div>
+          <div class="preset-excerpt">${escHtml(p.text)}</div>
+        </button>
+        <div class="preset-card-foot">
+          <button type="button" class="preset-act-load">Učitaj tekst</button>
+          <button type="button" class="preset-act-run">
+            <span>Crtaj odmah</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
         </div>
-        <div class="preset-excerpt">${p.text}</div>
       `;
-      card.addEventListener('click', () => {
+
+      const loadPreset = () => {
         taskTextarea.value = p.text;
         appState.slotTexts[appState.activeSlot] = p.text;
         inputError.textContent = '';
+        updateSlotDots();
         updateParsePreview();
+        setMobileInputView('editor');
+        haptic(8);
+      };
+
+      card.querySelector('.preset-card-body').addEventListener('click', loadPreset);
+      card.querySelector('.preset-act-load').addEventListener('click', loadPreset);
+      card.querySelector('.preset-act-run').addEventListener('click', () => {
+        loadPreset();
+        triggerSolve();
       });
+
       presetsList.appendChild(card);
     });
   }
 
   function updateParsePreview() {
     const raw = taskTextarea.value.trim();
+    if (inputHelper) inputHelper.classList.toggle('hidden', Boolean(raw));
+
     if (!raw) {
       parsePreview.classList.add('hidden');
       parsePreview.innerHTML = '';
       return;
     }
+
     const parsed = Parser.parse(raw);
     const ptKeys = Object.keys(parsed.points || {});
-    const isOk = parsed.type !== 'unknown' && !(parsed.errors && parsed.errors.length);
+    const hasErr = parsed.type === 'unknown' || (parsed.errors && parsed.errors.length > 0);
+    const hasWarn = !hasErr && (parsed.warnings && parsed.warnings.length > 0);
+    const statusClass = hasErr ? 'is-err' : (hasWarn ? 'is-warn' : 'is-ok');
+    const statusText = hasErr ? 'Nepotpun unos' : (hasWarn ? 'Spremno uz napomenu' : 'Spremno za A3');
 
     const chips = [];
-    chips.push(`<span class="pchip ${isOk ? 'ok' : 'warn'}">${parsed.label}</span>`);
-    chips.push(`<span class="pchip">O(${parsed.origin.ox}, ${parsed.origin.oy}) mm</span>`);
+    chips.push(`<span class="pchip pchip-origin"><strong>O</strong>(${parsed.origin.ox}, ${parsed.origin.oy}) mm</span>`);
     if (parsed.planeE) {
-      chips.push(`<span class="pchip">E(${parsed.planeE.ex}, ${parsed.planeE.ey}, ${parsed.planeE.ez})</span>`);
+      chips.push(`<span class="pchip"><strong>E</strong>(${parsed.planeE.ex}, ${parsed.planeE.ey}, ${parsed.planeE.ez})</span>`);
     }
-    ptKeys.filter(k => k !== 'E').slice(0, 6).forEach(k => {
+    ptKeys.filter(k => k !== 'E').slice(0, 8).forEach(k => {
       const pt = parsed.points[k];
       const f = v => (v === null ? '—' : (v === Infinity ? '∞' : v));
-      chips.push(`<span class="pchip">${k}(${f(pt.x)}, ${f(pt.y)}, ${f(pt.z)})</span>`);
+      chips.push(`<span class="pchip"><strong>${escHtml(k)}</strong>(${f(pt.x)}, ${f(pt.y)}, ${f(pt.z)})</span>`);
     });
-    if (parsed.r) chips.push(`<span class="pchip">r = ${parsed.r} mm</span>`);
-    if (parsed.v) chips.push(`<span class="pchip">v = ${parsed.v} mm</span>`);
-    if (parsed.rotAngle !== undefined) chips.push(`<span class="pchip">φ = ${parsed.rotAngle}°</span>`);
+    if (parsed.r) chips.push(`<span class="pchip"><strong>r</strong> = ${parsed.r} mm</span>`);
+    if (parsed.v) chips.push(`<span class="pchip"><strong>v</strong> = ${parsed.v} mm</span>`);
+    if (parsed.rotAngle !== undefined) chips.push(`<span class="pchip"><strong>φ</strong> = ${parsed.rotAngle}°</span>`);
 
-    const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const msgs = [];
-    (parsed.errors || []).forEach(t => msgs.push(`<div class="pmsg err">✗ ${esc(t)}</div>`));
-    (parsed.warnings || []).forEach(t => msgs.push(`<div class="pmsg warn">⚠ ${esc(t)}</div>`));
-    (parsed.notes || []).forEach(t => msgs.push(`<div class="pmsg info">ℹ ${esc(t)}</div>`));
-    parsePreview.innerHTML = `<div class="preview-chips">${chips.join('')}</div>${msgs.join('')}`;
+    (parsed.errors || []).forEach(t => msgs.push(`<div class="pmsg err">✗ ${escHtml(t)}</div>`));
+    (parsed.warnings || []).forEach(t => msgs.push(`<div class="pmsg warn">⚠ ${escHtml(t)}</div>`));
+    (parsed.notes || []).forEach(t => msgs.push(`<div class="pmsg info">ℹ ${escHtml(t)}</div>`));
+
+    parsePreview.className = `parse-preview ${statusClass}`;
+    parsePreview.innerHTML = `
+      <div class="pp-head">
+        <span class="pp-status">${statusText}</span>
+        <span class="pp-label">${escHtml(parsed.label)}</span>
+      </div>
+      <div class="preview-chips">${chips.join('')}</div>
+      ${msgs.length ? `<div class="pp-msgs">${msgs.join('')}</div>` : ''}
+    `;
     parsePreview.classList.remove('hidden');
   }
 
   taskTextarea.addEventListener('input', () => {
     appState.slotTexts[appState.activeSlot] = taskTextarea.value;
     inputError.textContent = '';
+    updateSlotDots();
     updateParsePreview();
   });
 
@@ -210,9 +452,39 @@
     taskTextarea.value = '';
     appState.slotTexts[appState.activeSlot] = '';
     inputError.textContent = '';
+    updateSlotDots();
     updateParsePreview();
     taskTextarea.focus();
   });
+
+  if (btnPaste) {
+    btnPaste.addEventListener('click', async () => {
+      try {
+        if (!navigator.clipboard || !navigator.clipboard.readText) {
+          throw new Error('Clipboard API nedostupan');
+        }
+        const text = await navigator.clipboard.readText();
+        if (text && text.trim()) {
+          taskTextarea.value = text.trim();
+          appState.slotTexts[appState.activeSlot] = taskTextarea.value;
+          inputError.textContent = '';
+          updateSlotDots();
+          updateParsePreview();
+          haptic(10);
+          const span = btnPaste.querySelector('span');
+          if (span) {
+            span.textContent = 'Zalijepljeno';
+            setTimeout(() => { span.textContent = 'Zalijepi'; }, 1400);
+          }
+        } else {
+          inputError.textContent = 'Memorija (clipboard) je prazna.';
+        }
+      } catch (_) {
+        taskTextarea.focus();
+        inputError.textContent = 'Zadrži prst u polju iznad i klikni "Paste / Zalijepi".';
+      }
+    });
+  }
 
   // ==================== 3. SOLVE ROUTER ====================
   function runSolver(parsed) {
@@ -228,27 +500,103 @@
     ) {
       return window.KGSolverProjiciranje.solve(parsed);
     }
-    throw new Error('Nisam prepoznao tip zadatka. Provjeri da li tekst sadrži tip tijela (kocka/heksaedar, piramida, tetraedar, prizma, oktaedar, valjak, konus) i koordinate, ili izaberi jedan od UNTZ rokova sa desne strane.');
+    throw new Error('Nisam prepoznao tip zadatka. Provjeri da li tekst sadrži tip tijela (kocka/heksaedar, piramida, tetraedar, prizma, oktaedar, valjak, konus) i koordinate, ili izaberi jedan od UNTZ rokova.');
   }
 
   function renderNotices(list) {
-    let box = document.getElementById('solve-notes');
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'solve-notes';
-      box.className = 'solve-notes';
-      studioTitle.parentNode.appendChild(box);
+    const deduped = list.filter((n, i) => list.findIndex(m => m.text === n.text) === i);
+    const html = deduped
+      .map(n => `<div class="pmsg ${n.level}">${n.level === 'warn' ? '⚠' : 'ℹ'} ${escHtml(n.text)}</div>`)
+      .join('');
+
+    solveNotes.innerHTML = html;
+    solveNotes.classList.toggle('hidden', !deduped.length);
+
+    if (sheetNotices) {
+      sheetNotices.innerHTML = html;
+      sheetNotices.classList.toggle('hidden', !deduped.length);
     }
-    const e = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    list = list.filter((n, i) => list.findIndex(m => m.text === n.text) === i);
-    box.innerHTML = list.map(n => `<div class="pmsg ${n.level}">${n.level === 'warn' ? '⚠' : 'ℹ'} ${e(n.text)}</div>`).join('');
-    box.style.display = list.length ? 'block' : 'none';
+
+    if (btnNoticesPill && noticesPillCount) {
+      const warnCount = deduped.filter(n => n.level === 'warn').length;
+      const count = warnCount || deduped.length;
+      noticesPillCount.textContent = String(count);
+      btnNoticesPill.classList.toggle('hidden', !deduped.length);
+      btnNoticesPill.classList.toggle('is-info', !warnCount && deduped.length > 0);
+    }
+  }
+
+  function computePhases(steps) {
+    const phases = [];
+    steps.forEach((s, idx) => {
+      const stepNum = idx + 1;
+      const last = phases[phases.length - 1];
+      if (!last || last.name !== s.phase) {
+        phases.push({ name: s.phase, startStep: stepNum, endStep: stepNum, count: 1 });
+      } else {
+        last.endStep = stepNum;
+        last.count += 1;
+      }
+    });
+    return phases;
+  }
+
+  function buildPhaseChips(container, closeAfter) {
+    if (!container) return;
+    container.innerHTML = '';
+    appState.phases.forEach((ph, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'phase-chip';
+      btn.dataset.phaseIdx = idx;
+      btn.innerHTML = `<span class="phase-chip-name">${escHtml(ph.name)}</span><span class="phase-chip-range">${ph.startStep}–${ph.endStep}</span>`;
+      btn.addEventListener('click', () => {
+        stopPlay();
+        goToStep(ph.startStep);
+        haptic(8);
+        if (closeAfter) closeSheets();
+      });
+      container.appendChild(btn);
+    });
+  }
+
+  function buildStepsListInto(olEl, steps, closeAfter) {
+    if (!olEl) return;
+    olEl.innerHTML = '';
+    let lastPhase = null;
+
+    steps.forEach((s, idx) => {
+      if (s.phase !== lastPhase) {
+        lastPhase = s.phase;
+        const head = document.createElement('li');
+        head.className = 'step-phase-divider';
+        head.textContent = s.phase;
+        olEl.appendChild(head);
+      }
+
+      const li = document.createElement('li');
+      li.className = 'step-row';
+      li.dataset.step = idx + 1;
+      li.innerHTML = `
+        <span class="step-row-idx">${s.index}</span>
+        <span class="step-row-kind">${escHtml(s.kindLabel)}</span>
+        <span class="step-row-text">${escHtml(s.title)}</span>
+      `;
+      li.addEventListener('click', () => {
+        stopPlay();
+        goToStep(idx + 1);
+        haptic(8);
+        if (closeAfter) closeSheets();
+      });
+      olEl.appendChild(li);
+    });
   }
 
   function launchSolution(parsed, preserveStep) {
     const sol = runSolver(parsed);
     appState.parsed = parsed;
     appState.solution = sol;
+    appState.phases = computePhases(sol.steps);
 
     // Provjera: sve što se crta mora stati na A3 (420×297)
     let outside = 0;
@@ -259,39 +607,48 @@
         if (p[a] !== undefined && (p[a] < 0 || p[a] > G.A3_W || p[b] < 0 || p[b] > G.A3_H)) outside++;
       });
     });
+
     const notices = [];
     (parsed.warnings || []).forEach(t => notices.push({ level: 'warn', text: t }));
     (sol.notes || []).filter(n => n.level === 'warn').forEach(n => notices.push(n));
     (parsed.notes || []).forEach(t => notices.push({ level: 'info', text: t }));
-    if (outside) notices.push({ level: 'warn', text: `${outside} elemenata crteža izlazi izvan A3 formata — pomjeri ishodište O u zadatku.` });
+    if (outside) {
+      notices.push({ level: 'warn', text: `${outside} elemenata crteža izlazi izvan A3 formata — pomjeri ishodište O u Parametrima.` });
+    }
     renderNotices(notices);
 
     studioTitle.textContent = sol.title || parsed.label;
-    studioBadge.textContent = `A3 · O(${parsed.origin.ox}, ${parsed.origin.oy}) mm · ${sol.steps.length} koraka`;
+    studioBadge.textContent = `O(${parsed.origin.ox}, ${parsed.origin.oy}) · ${sol.steps.length} koraka`;
     stepsTotalBadge.textContent = `${sol.steps.length} poteza`;
+    if (sheetStepsSub) sheetStepsSub.textContent = `${appState.phases.length} faza · ${sol.steps.length} poteza (1 korak = 1 linija)`;
+    if (sheetToolsSub) sheetToolsSub.textContent = `O(${parsed.origin.ox}, ${parsed.origin.oy}) mm · Format A3`;
 
     stepSlider.min = 0;
     stepSlider.max = sol.steps.length;
 
     renderer.setData(sol.steps, { title: sol.title, origin: parsed.origin });
-    buildStepsList(sol.steps);
-    buildParamsDrawer(parsed);
+    buildPhaseChips(phaseStrip, false);
+    buildPhaseChips(sheetPhaseChips, true);
+    buildStepsListInto(stepsList, sol.steps, false);
+    buildStepsListInto(sheetStepsList, sol.steps, true);
+    buildParamsDrawer(parsed, paramsFields);
+    buildParamsDrawer(parsed, mparamsFields);
 
     const targetStep = preserveStep ? G.clamp(appState.currentStep, 1, sol.steps.length) : 1;
     goToStep(targetStep);
     showScreen('studio');
   }
 
-  btnSolve.addEventListener('click', () => {
+  function triggerSolve() {
     const raw = taskTextarea.value.trim();
     if (!raw) {
-      inputError.textContent = 'Prvo upiši tekst zadatka ili klikni na jedan od UNTZ rokova sa desne strane.';
+      inputError.textContent = 'Prvo upiši tekst zadatka ili izaberi gotov rok iz kartice "Rokovi & Vježbe".';
       return;
     }
     try {
       const parsed = Parser.parse(raw);
       if (parsed.errors && parsed.errors.length) {
-        inputError.innerHTML = parsed.errors.map(t => '✗ ' + String(t).replace(/</g, '&lt;')).join('<br>');
+        inputError.innerHTML = parsed.errors.map(t => '✗ ' + escHtml(t)).join('<br>');
         return;
       }
       inputError.textContent = '';
@@ -299,25 +656,24 @@
     } catch (err) {
       inputError.textContent = err.message || 'Greška pri rješavanju zadatka.';
     }
-  });
+  }
 
-  // ==================== 4. STUDIO STEP ENGINE ====================
-  function buildStepsList(steps) {
-    stepsList.innerHTML = '';
-    steps.forEach((s, idx) => {
-      const li = document.createElement('li');
-      li.className = 'step-row';
-      li.dataset.step = idx + 1;
-      li.innerHTML = `
-        <span class="step-row-idx">${s.index}</span>
-        <span class="step-row-kind">${s.kindLabel}</span>
-        <span class="step-row-text">${s.title}</span>
-      `;
-      li.addEventListener('click', () => {
-        stopPlay();
-        goToStep(idx + 1);
+  btnSolve.addEventListener('click', triggerSolve);
+
+  // ==================== 4. STUDIO STEP ENGINE & SKIPPING ====================
+  function updatePhaseHighlights(stepNum) {
+    const activePhaseIdx = appState.phases.findIndex(ph => stepNum >= ph.startStep && stepNum <= ph.endStep);
+    [phaseStrip, sheetPhaseChips].forEach(container => {
+      if (!container) return;
+      container.querySelectorAll('.phase-chip').forEach(btn => {
+        const idx = Number(btn.dataset.phaseIdx);
+        btn.classList.toggle('active', idx === activePhaseIdx);
+        btn.classList.toggle('done', activePhaseIdx !== -1 && idx < activePhaseIdx);
       });
-      stepsList.appendChild(li);
+      const activeBtn = container.querySelector('.phase-chip.active');
+      if (activeBtn) {
+        activeBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+      }
     });
   }
 
@@ -329,12 +685,18 @@
 
     renderer.setStep(clamped);
     stepSlider.value = clamped;
-    stepCounter.textContent = `Korak ${clamped} / ${total}`;
+
+    // Update slider fill progress CSS variable
+    const pct = total > 0 ? (clamped / total) * 100 : 0;
+    stepSlider.style.setProperty('--slider-pct', `${pct}%`);
+
+    stepCounter.textContent = `${clamped} / ${total}`;
+    if (topStepPill) topStepPill.textContent = `${clamped} / ${total}`;
 
     if (clamped === 0) {
-      stepPhase.textContent = 'PRIPREMA A3 LISTA';
+      stepPhase.textContent = 'PRIPREMA A3';
       stepTitle.textContent = 'Prazan A3 papir (420 × 297 mm)';
-      stepDesc.textContent = 'Klikni "Dalje" ili pritisni Space / → da povučeš prvu liniju.';
+      stepDesc.textContent = 'Tapni "Dalje" ili 2× tapni desnu ivicu papira za prvi potez.';
       stepMetrics.innerHTML = '';
     } else {
       const s = appState.solution.steps[clamped - 1];
@@ -343,21 +705,71 @@
       stepDesc.textContent = s.desc;
       stepMetrics.innerHTML = (s.metrics || []).map(m => `
         <div class="metric-box">
-          <span class="metric-label">${m.label}</span>
-          <span class="metric-val">${m.val}</span>
+          <span class="metric-label">${escHtml(m.label)}</span>
+          <span class="metric-val">${escHtml(m.val)}</span>
         </div>
       `).join('');
     }
 
-    // Highlight active row in list
-    stepsList.querySelectorAll('.step-row').forEach(li => {
-      const sNum = Number(li.dataset.step);
-      li.classList.toggle('current', sNum === clamped);
-      li.classList.toggle('done', sNum < clamped);
+    // Button disabled states
+    btnPrev.disabled = clamped <= 0;
+    btnFirst.disabled = clamped <= 0;
+    btnSkipBack5.disabled = clamped <= 0;
+    btnPrevPhase.disabled = clamped <= 0;
+    btnNext.disabled = clamped >= total;
+    btnLast.disabled = clamped >= total;
+    btnSkipFwd5.disabled = clamped >= total;
+    btnNextPhase.disabled = clamped >= total;
+
+    // Highlight active row in both desktop & sheet lists
+    [stepsList, sheetStepsList].forEach(olEl => {
+      if (!olEl) return;
+      olEl.querySelectorAll('.step-row').forEach(li => {
+        const sNum = Number(li.dataset.step);
+        li.classList.toggle('current', sNum === clamped);
+        li.classList.toggle('done', sNum < clamped);
+      });
     });
+
     const activeLi = stepsList.querySelector(`.step-row[data-step="${clamped}"]`);
-    if (activeLi) {
+    if (activeLi && window.innerWidth >= 960) {
       activeLi.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+
+    updatePhaseHighlights(clamped);
+  }
+
+  function goToPrevPhase() {
+    if (!appState.solution || !appState.phases.length) return;
+    const cur = appState.currentStep;
+    const curIdx = appState.phases.findIndex(ph => cur >= ph.startStep && cur <= ph.endStep);
+    if (curIdx === -1) {
+      goToStep(0);
+      return;
+    }
+    const ph = appState.phases[curIdx];
+    // If deep inside a phase, jump to start of current phase; if already at start, jump to previous phase
+    if (cur > ph.startStep) {
+      goToStep(ph.startStep);
+    } else if (curIdx > 0) {
+      goToStep(appState.phases[curIdx - 1].startStep);
+    } else {
+      goToStep(0);
+    }
+  }
+
+  function goToNextPhase() {
+    if (!appState.solution || !appState.phases.length) return;
+    const cur = appState.currentStep;
+    if (cur === 0) {
+      goToStep(appState.phases[0].startStep);
+      return;
+    }
+    const curIdx = appState.phases.findIndex(ph => cur >= ph.startStep && cur <= ph.endStep);
+    if (curIdx >= 0 && curIdx < appState.phases.length - 1) {
+      goToStep(appState.phases[curIdx + 1].startStep);
+    } else {
+      goToStep(appState.solution.steps.length);
     }
   }
 
@@ -365,7 +777,10 @@
     if (appState.playTimer) {
       clearInterval(appState.playTimer);
       appState.playTimer = null;
-      btnPlay.textContent = '▶';
+      iconPlay.classList.remove('hidden');
+      iconPause.classList.add('hidden');
+      playLabel.textContent = 'Play';
+      btnPlay.classList.remove('playing');
     }
   }
 
@@ -378,7 +793,10 @@
     if (appState.currentStep >= appState.solution.steps.length) {
       goToStep(0);
     }
-    btnPlay.textContent = '⏸';
+    iconPlay.classList.add('hidden');
+    iconPause.classList.remove('hidden');
+    playLabel.textContent = 'Pauza';
+    btnPlay.classList.add('playing');
     appState.playTimer = setInterval(() => {
       if (!appState.solution || appState.currentStep >= appState.solution.steps.length) {
         stopPlay();
@@ -388,15 +806,89 @@
     }, 850);
   }
 
-  btnFirst.addEventListener('click', () => { stopPlay(); goToStep(0); });
-  btnPrev.addEventListener('click', () => { stopPlay(); goToStep(appState.currentStep - 1); });
-  btnNext.addEventListener('click', () => { stopPlay(); goToStep(appState.currentStep + 1); });
-  btnLast.addEventListener('click', () => { stopPlay(); goToStep(appState.solution ? appState.solution.steps.length : 0); });
+  btnFirst.addEventListener('click', () => { stopPlay(); goToStep(0); haptic(8); });
+  btnPrev.addEventListener('click', () => { stopPlay(); goToStep(appState.currentStep - 1); haptic(8); });
+  btnNext.addEventListener('click', () => { stopPlay(); goToStep(appState.currentStep + 1); haptic(8); });
+  btnLast.addEventListener('click', () => { stopPlay(); goToStep(appState.solution ? appState.solution.steps.length : 0); haptic(10); });
+  btnSkipBack5.addEventListener('click', () => { stopPlay(); goToStep(appState.currentStep - 5); haptic(10); });
+  btnSkipFwd5.addEventListener('click', () => { stopPlay(); goToStep(appState.currentStep + 5); haptic(10); });
+  btnPrevPhase.addEventListener('click', () => { stopPlay(); goToPrevPhase(); haptic(12); });
+  btnNextPhase.addEventListener('click', () => { stopPlay(); goToNextPhase(); haptic(12); });
   btnPlay.addEventListener('click', togglePlay);
   stepSlider.addEventListener('input', () => { stopPlay(); goToStep(Number(stepSlider.value)); });
 
+  // Mobile details expand toggle (shows description + mm measurements)
+  if (btnToggleDetails) {
+    btnToggleDetails.addEventListener('click', () => {
+      appState.detailsExpanded = !appState.detailsExpanded;
+      stepDetailsBody.classList.toggle('expanded', appState.detailsExpanded);
+      btnToggleDetails.classList.toggle('active', appState.detailsExpanded);
+      btnToggleDetails.setAttribute('aria-expanded', String(appState.detailsExpanded));
+    });
+  }
+
+  // Canvas expand / fullscreen-like toggle on mobile
+  if (btnCanvasExpand) {
+    btnCanvasExpand.addEventListener('click', () => {
+      appState.canvasExpanded = !appState.canvasExpanded;
+      studioBody.classList.toggle('canvas-expanded', appState.canvasExpanded);
+      btnCanvasExpand.classList.toggle('active', appState.canvasExpanded);
+      haptic(8);
+    });
+  }
+
+  // ==================== 5. MOBILE BOTTOM SHEETS ====================
+  function openSheet(kind) {
+    closeSheets();
+    appState.activeSheet = kind;
+    sheetBackdrop.classList.remove('hidden');
+    requestAnimationFrame(() => sheetBackdrop.classList.add('open'));
+
+    const target = kind === 'steps' ? stepsSheet : toolsSheet;
+    target.classList.remove('hidden');
+    requestAnimationFrame(() => target.classList.add('open'));
+
+    if (kind === 'steps') {
+      setTimeout(() => {
+        const activeLi = sheetStepsList.querySelector(`.step-row[data-step="${appState.currentStep}"]`);
+        if (activeLi) activeLi.scrollIntoView({ block: 'center', behavior: 'auto' });
+      }, 60);
+    }
+  }
+
+  function closeSheets() {
+    appState.activeSheet = null;
+    sheetBackdrop.classList.remove('open');
+    stepsSheet.classList.remove('open');
+    toolsSheet.classList.remove('open');
+    setTimeout(() => {
+      if (!appState.activeSheet) {
+        sheetBackdrop.classList.add('hidden');
+        stepsSheet.classList.add('hidden');
+        toolsSheet.classList.add('hidden');
+      }
+    }, 220);
+  }
+
+  sheetBackdrop.addEventListener('click', closeSheets);
+  document.querySelectorAll('.sheet-close').forEach(btn => btn.addEventListener('click', closeSheets));
+
+  if (btnOpenStepsTop) btnOpenStepsTop.addEventListener('click', () => openSheet('steps'));
+  if (btnStepCounter) btnStepCounter.addEventListener('click', () => {
+    if (window.innerWidth < 960) openSheet('steps');
+  });
+  if (btnPhaseChip) btnPhaseChip.addEventListener('click', () => {
+    if (window.innerWidth < 960) openSheet('steps');
+  });
+  if (btnMobileTools) btnMobileTools.addEventListener('click', () => openSheet('tools'));
+  if (btnNoticesPill) btnNoticesPill.addEventListener('click', () => openSheet('tools'));
+
   // Keyboard shortcuts in Studio
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && appState.activeSheet) {
+      closeSheets();
+      return;
+    }
     if (appState.activeScreen !== 'studio') return;
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
@@ -423,36 +915,70 @@
     }
   });
 
-  // Topbar controls
+  // ==================== 6. TOPBAR & SYNCED DISPLAY CONTROLS ====================
+  function setGridOption(val) {
+    chkGrid.checked = val;
+    if (mchkGrid) mchkGrid.checked = val;
+    renderer.setOptions({ showGrid: val });
+  }
+  function setBorderOption(val) {
+    chkBorder.checked = val;
+    if (mchkBorder) mchkBorder.checked = val;
+    renderer.setOptions({ showBorder: val });
+  }
+  function setDimPrevOption(val) {
+    chkDimPrev.checked = val;
+    if (mchkDimPrev) mchkDimPrev.checked = val;
+    renderer.setOptions({ dimPrev: val });
+  }
+
   btnBackInput.addEventListener('click', () => showScreen('input'));
-  chkGrid.addEventListener('change', () => renderer.setOptions({ showGrid: chkGrid.checked }));
-  chkBorder.addEventListener('change', () => renderer.setOptions({ showBorder: chkBorder.checked }));
-  chkDimPrev.addEventListener('change', () => renderer.setOptions({ dimPrev: chkDimPrev.checked }));
+  chkGrid.addEventListener('change', () => setGridOption(chkGrid.checked));
+  chkBorder.addEventListener('change', () => setBorderOption(chkBorder.checked));
+  chkDimPrev.addEventListener('change', () => setDimPrevOption(chkDimPrev.checked));
+  if (mchkGrid) mchkGrid.addEventListener('change', () => setGridOption(mchkGrid.checked));
+  if (mchkBorder) mchkBorder.addEventListener('change', () => setBorderOption(mchkBorder.checked));
+  if (mchkDimPrev) mchkDimPrev.addEventListener('change', () => setDimPrevOption(mchkDimPrev.checked));
+
   btnZoomIn.addEventListener('click', () => renderer.zoomBy(0.8));
   btnZoomOut.addEventListener('click', () => renderer.zoomBy(1.25));
   btnZoomFit.addEventListener('click', () => renderer.fitA3());
   btnZoomFocus.addEventListener('click', () => renderer.focusDrawing());
-  btnExportSvg.addEventListener('click', () => {
+
+  if (btnCanvasFocus) btnCanvasFocus.addEventListener('click', () => { renderer.focusDrawing(); haptic(8); });
+  if (btnCanvasFit) btnCanvasFit.addEventListener('click', () => { renderer.fitA3(); haptic(8); });
+
+  if (mbtnZoomIn) mbtnZoomIn.addEventListener('click', () => renderer.zoomBy(0.8));
+  if (mbtnZoomOut) mbtnZoomOut.addEventListener('click', () => renderer.zoomBy(1.25));
+  if (mbtnZoomFit) mbtnZoomFit.addEventListener('click', () => { renderer.fitA3(); closeSheets(); });
+  if (mbtnZoomFocus) mbtnZoomFocus.addEventListener('click', () => { renderer.focusDrawing(); closeSheets(); });
+
+  function doExportSvg() {
     const slug = (appState.parsed ? appState.parsed.type : 'zadatak');
     renderer.exportSVG(`KG_A3_${slug}.svg`);
-  });
-  btnPrint.addEventListener('click', () => window.print());
+  }
+  btnExportSvg.addEventListener('click', doExportSvg);
+  if (mbtnExportSvg) mbtnExportSvg.addEventListener('click', () => { doExportSvg(); closeSheets(); });
 
-  // ==================== 5. LIVE PARAMETER EDITOR ====================
+  btnPrint.addEventListener('click', () => window.print());
+  if (mbtnPrint) mbtnPrint.addEventListener('click', () => { closeSheets(); setTimeout(() => window.print(), 240); });
+
+  // ==================== 7. LIVE PARAMETER EDITOR ====================
   btnParamsToggle.addEventListener('click', () => {
     paramsDrawer.classList.toggle('hidden');
   });
 
-  function buildParamsDrawer(parsed) {
-    paramsFields.innerHTML = '';
+  function buildParamsDrawer(parsed, targetEl) {
+    if (!targetEl) return;
+    targetEl.innerHTML = '';
 
     function addRow(label, fields) {
       const row = document.createElement('div');
       row.className = 'param-row';
-      row.innerHTML = `<span class="param-name">${label}</span><div class="param-inputs">${
-        fields.map(f => `<label>${f.sub}<input type="number" step="1" data-bind="${f.bind}" value="${f.val === null || f.val === undefined || !isFinite(f.val) ? '' : f.val}" placeholder="—" /></label>`).join('')
+      row.innerHTML = `<span class="param-name">${escHtml(label)}</span><div class="param-inputs">${
+        fields.map(f => `<label>${escHtml(f.sub)}<input type="number" inputmode="decimal" step="1" data-bind="${f.bind}" value="${f.val === null || f.val === undefined || !isFinite(f.val) ? '' : f.val}" placeholder="—" /></label>`).join('')
       }</div>`;
-      paramsFields.appendChild(row);
+      targetEl.appendChild(row);
     }
 
     addRow('O (mm)', [
@@ -486,7 +1012,7 @@
     if (parsed.rotAngle !== undefined) {
       addRow('Rotacija', [
         { sub: 'φ°', bind: 'rotAngle', val: parsed.rotAngle },
-        { sub: 'f°', bind: 'axisAngle', val: parsed.axisAngle }
+        { sub: 'f/h°', bind: 'axisAngle', val: parsed.axisAngle }
       ]);
     }
     if (parsed.xs1 !== undefined && parsed.mode === 'direction_s') {
@@ -497,10 +1023,10 @@
     }
   }
 
-  btnApplyParams.addEventListener('click', () => {
-    if (!appState.parsed) return;
+  function applyParamsFrom(containerEl) {
+    if (!appState.parsed || !containerEl) return;
     const updated = JSON.parse(JSON.stringify(appState.parsed));
-    paramsFields.querySelectorAll('input[data-bind]').forEach(inp => {
+    containerEl.querySelectorAll('input[data-bind]').forEach(inp => {
       const path = inp.dataset.bind.split('.');
       const raw = inp.value.trim();
       const val = raw === '' ? null : parseFloat(raw);
@@ -516,11 +1042,16 @@
     });
     try {
       launchSolution(updated, true);
+      closeSheets();
     } catch (err) {
       alert(err.message || 'Greška pri preračunu sa novim parametrima.');
     }
-  });
+  }
+
+  btnApplyParams.addEventListener('click', () => applyParamsFrom(paramsFields));
+  if (mbtnApplyParams) mbtnApplyParams.addEventListener('click', () => applyParamsFrom(mparamsFields));
 
   // Boot
   renderPresets();
+  updateSlotDots();
 })();

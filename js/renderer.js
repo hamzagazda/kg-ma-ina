@@ -1,7 +1,8 @@
 /* ==========================================================================
    renderer.js — Interaktivni A3 (420 × 297 mm) SVG renderer
    Prave dimenzije u milimetrima, mreža (5/10 mm), lenjiri, A3 okvir i UNTZ
-   zaglavlje, isticanje aktivnog koraka, zum/pan i 1:1 A3 SVG izvoz.
+   zaglavlje, isticanje aktivnog koraka, touch pinch-zum/pan, double-tap ivice
+   za korake i 1:1 A3 SVG izvoz.
    ========================================================================== */
 
 window.KGRenderer = (function () {
@@ -29,9 +30,24 @@ window.KGRenderer = (function () {
       meta: { title: 'Konstruktivna geometrija', origin: { ox: 180, oy: 150 } },
       opts: { showGrid: true, showBorder: true, dimPrev: false },
       vb: { x: -12, y: -12, w: G.A3_W + 24, h: G.A3_H + 24 },
+      viewMode: 'focus', // 'focus' | 'fit' | 'custom'
       dragging: false,
       dragStart: null,
-      vbStart: null
+      vbStart: null,
+      // Touch gesture tracking
+      touchMode: 'none', // 'none' | 'pan' | 'pinch'
+      touchStartPt: null,
+      touchMoved: false,
+      pinchStartDist: 0,
+      pinchStartSvgMid: null,
+      pinchStartVb: null,
+      lastTouchEndTime: 0,
+      // Double-tap & rapid-tap streak tracking
+      lastTapTime: 0,
+      lastTapZone: null,
+      streakZone: null,
+      streakCount: 0,
+      streakExpires: 0
     };
 
     const svg = el('svg', {
@@ -62,10 +78,16 @@ window.KGRenderer = (function () {
       if (cb.onZoomChange) cb.onZoomChange(zoomPct);
     }
 
+    function mmPerCssPx(vb) {
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width || !rect.height) return 1;
+      const b = vb || state.vb;
+      return Math.max(b.w / rect.width, b.h / rect.height);
+    }
+
     function drawStaticPaper() {
       gPaper.innerHTML = '';
-      // Drop shadow rect + white A3 paper
-      el('rect', { x: 2.5, y: 2.5, width: G.A3_W, height: G.A3_H, fill: 'rgba(15,23,42,0.18)', rx: 1 }, gPaper);
+      el('rect', { x: 2.5, y: 2.5, width: G.A3_W, height: G.A3_H, fill: 'rgba(15,23,42,0.22)', rx: 1 }, gPaper);
       el('rect', { x: 0, y: 0, width: G.A3_W, height: G.A3_H, fill: '#ffffff', stroke: '#94a3b8', 'stroke-width': 0.5 }, gPaper);
     }
 
@@ -73,7 +95,6 @@ window.KGRenderer = (function () {
       gGrid.innerHTML = '';
       if (!state.opts.showGrid) return;
 
-      // 5 mm minor lines
       const minorParts = [];
       const majorParts = [];
       for (let x = 5; x < G.A3_W; x += 5) {
@@ -81,7 +102,6 @@ window.KGRenderer = (function () {
         else minorParts.push(`M${x},0 V${G.A3_H}`);
       }
       for (let y = 5; y < G.A3_H; y += 5) {
-        // Measure from bottom so major lines align with bottom-origin mm coordinates
         const sy = G.A3_H - y;
         if (y % 10 === 0) majorParts.push(`M0,${sy} H${G.A3_W}`);
         else minorParts.push(`M0,${sy} H${G.A3_W}`);
@@ -89,7 +109,6 @@ window.KGRenderer = (function () {
       el('path', { d: minorParts.join(' '), stroke: '#f1f5f9', 'stroke-width': 0.18, fill: 'none' }, gGrid);
       el('path', { d: majorParts.join(' '), stroke: '#e2e8f0', 'stroke-width': 0.28, fill: 'none' }, gGrid);
 
-      // Rulers outside top & left edges (every 20 mm)
       const gRuler = el('g', { fill: '#64748b', 'font-size': 3.2, 'font-family': 'ui-monospace, monospace' }, gGrid);
       for (let x = 0; x <= G.A3_W; x += 20) {
         el('line', { x1: x, y1: -2.2, x2: x, y2: 0, stroke: '#94a3b8', 'stroke-width': 0.3 }, gRuler);
@@ -108,13 +127,11 @@ window.KGRenderer = (function () {
       gBorder.innerHTML = '';
       if (!state.opts.showBorder) return;
 
-      // ISO A3 standard drawing border: 20 mm left, 5 mm top/right/bottom
       el('rect', {
         x: 20, y: 5, width: G.A3_W - 25, height: G.A3_H - 10,
         fill: 'none', stroke: '#334155', 'stroke-width': 0.55
       }, gBorder);
 
-      // Compact UNTZ MŠF zaglavlje in bottom-right corner (130 × 22 mm)
       const zw = 130, zh = 22;
       const zx = G.A3_W - 5 - zw;
       const zy = G.A3_H - 5 - zh;
@@ -204,15 +221,12 @@ window.KGRenderer = (function () {
         }, attrs), container);
 
         if (isActive) {
-          // Draw crisp start/end crosshairs so the user sees exact pencil endpoints
           for (const pt of [{ x: p.x1, y: p.y1 }, { x: p.x2, y: p.y2 }]) {
             el('circle', { cx: pt.x, cy: pt.y, r: 1.0, fill: '#e11d48', stroke: '#ffffff', 'stroke-width': 0.35 }, gActive);
           }
         }
         if (p.label) {
-          const lx = p.x2;
-          const ly = p.y2;
-          renderLabel(lx, ly, p.label, isActive, { dx: 1.8, dy: -1.6 });
+          renderLabel(p.x2, p.y2, p.label, isActive, { dx: 1.8, dy: -1.6 });
         }
       } else if (p.type === 'point') {
         const r = isActive ? 1.45 : (p.style === 'origin' ? 1.1 : 0.85);
@@ -234,7 +248,6 @@ window.KGRenderer = (function () {
         const d = `M ${p.x1} ${p.y1} A ${p.r} ${p.r} 0 ${p.largeArc} ${p.sweep} ${p.x2} ${p.y2}`;
         el('path', Object.assign({ d, fill: 'none', class: isActive ? 'svg-active-stroke' : '' }, attrs), container);
         if (isActive) {
-          // Show compass needle center and radius leg
           el('line', { x1: p.cx, y1: p.cy, x2: p.x2, y2: p.y2, stroke: '#fb7185', 'stroke-width': 0.35, 'stroke-dasharray': '1.5 1.2' }, gActive);
           el('circle', { cx: p.cx, cy: p.cy, r: 1.2, fill: '#ffffff', stroke: '#e11d48', 'stroke-width': 0.5 }, gActive);
           el('circle', { cx: p.x2, cy: p.y2, r: 1.0, fill: '#e11d48' }, gActive);
@@ -271,8 +284,8 @@ window.KGRenderer = (function () {
       gLabels.innerHTML = '';
       gActive.innerHTML = '';
 
-      gPrev.setAttribute('opacity', state.opts.dimPrev ? '0.35' : '1');
-      gLabels.setAttribute('opacity', state.opts.dimPrev ? '0.45' : '1');
+      gPrev.setAttribute('opacity', state.opts.dimPrev ? '0.32' : '1');
+      gLabels.setAttribute('opacity', state.opts.dimPrev ? '0.42' : '1');
 
       const n = Math.min(state.currentStep, state.steps.length);
       for (let i = 0; i < n - 1; i++) {
@@ -310,13 +323,15 @@ window.KGRenderer = (function () {
     }
 
     function fitA3() {
-      state.vb = { x: -12, y: -12, w: G.A3_W + 24, h: G.A3_H + 24 };
+      state.viewMode = 'fit';
+      state.vb = { x: -10, y: -10, w: G.A3_W + 20, h: G.A3_H + 20 };
       applyViewBox();
     }
 
     function focusDrawing() {
+      state.viewMode = 'focus';
       const bb = computeDrawingBBox();
-      const pad = 22;
+      const pad = 18;
       let w = bb.w + pad * 2;
       let h = bb.h + pad * 2;
       const targetAspect = G.A3_W / G.A3_H;
@@ -328,21 +343,13 @@ window.KGRenderer = (function () {
       applyViewBox();
     }
 
-    function zoomBy(factor, clientPt) {
-      const rect = svg.getBoundingClientRect();
-      const fx = clientPt ? (clientPt.x - rect.left) / rect.width : 0.5;
-      const fy = clientPt ? (clientPt.y - rect.top) / rect.height : 0.5;
-      const newW = G.clamp(state.vb.w * factor, 45, G.A3_W * 1.8);
-      const newH = newW * (G.A3_H / G.A3_W);
-      const mx = state.vb.x + fx * state.vb.w;
-      const my = state.vb.y + fy * state.vb.h;
-      state.vb = {
-        x: mx - fx * newW,
-        y: my - fy * newH,
-        w: newW,
-        h: newH
-      };
-      applyViewBox();
+    function toggleFocusFit() {
+      if (state.viewMode === 'focus') {
+        fitA3();
+        return 'fit';
+      }
+      focusDrawing();
+      return 'focus';
     }
 
     function clientToSvg(clientX, clientY) {
@@ -350,19 +357,83 @@ window.KGRenderer = (function () {
       pt.x = clientX;
       pt.y = clientY;
       const ctm = svg.getScreenCTM();
-      if (!ctm) return { x: 0, y: 0 };
+      if (!ctm) return { x: state.vb.x + state.vb.w / 2, y: state.vb.y + state.vb.h / 2 };
       const res = pt.matrixTransform(ctm.inverse());
       return { x: res.x, y: res.y };
     }
 
-    // Mouse wheel zoom
+    function zoomBy(factor, clientPt) {
+      state.viewMode = 'custom';
+      const anchor = clientPt
+        ? clientToSvg(clientPt.x, clientPt.y)
+        : { x: state.vb.x + state.vb.w / 2, y: state.vb.y + state.vb.h / 2 };
+
+      const newW = G.clamp(state.vb.w * factor, 40, G.A3_W * 1.9);
+      const newH = newW * (G.A3_H / G.A3_W);
+      const ratio = newW / state.vb.w;
+
+      state.vb = {
+        x: anchor.x - (anchor.x - state.vb.x) * ratio,
+        y: anchor.y - (anchor.y - state.vb.y) * ratio,
+        w: newW,
+        h: newH
+      };
+      applyViewBox();
+    }
+
+    function getTapZone(clientX) {
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width) return 'center';
+      const relX = (clientX - rect.left) / rect.width;
+      if (relX <= 0.32) return 'left';
+      if (relX >= 0.68) return 'right';
+      return 'center';
+    }
+
+    function handleDiscreteTap(clientX) {
+      const now = Date.now();
+      const zone = getTapZone(clientX);
+
+      // Active rapid-tap streak on left or right edge (YouTube-style continuous stepping)
+      if ((zone === 'left' || zone === 'right') && state.streakZone === zone && now <= state.streakExpires) {
+        state.streakCount += 1;
+        state.streakExpires = now + 520;
+        state.lastTapTime = 0;
+        if (cb.onEdgeDoubleTap) cb.onEdgeDoubleTap(zone, state.streakCount);
+        return;
+      }
+
+      // Check for double-tap in the same zone
+      if (state.lastTapZone === zone && now - state.lastTapTime <= 340) {
+        state.lastTapTime = 0;
+        state.lastTapZone = null;
+
+        if (zone === 'left' || zone === 'right') {
+          state.streakZone = zone;
+          state.streakCount = 1;
+          state.streakExpires = now + 520;
+          if (cb.onEdgeDoubleTap) cb.onEdgeDoubleTap(zone, 1);
+        } else {
+          state.streakZone = null;
+          state.streakCount = 0;
+          const mode = toggleFocusFit();
+          if (cb.onCenterDoubleTap) cb.onCenterDoubleTap(mode);
+        }
+      } else {
+        state.lastTapTime = now;
+        state.lastTapZone = zone;
+        state.streakZone = null;
+        state.streakCount = 0;
+      }
+    }
+
+    // ==================== MOUSE CONTROLS ====================
     svg.addEventListener('wheel', function (e) {
       e.preventDefault();
       const factor = e.deltaY > 0 ? 1.14 : 0.88;
       zoomBy(factor, { x: e.clientX, y: e.clientY });
     }, { passive: false });
 
-    // Mouse drag pan + cursor mm readout
     svg.addEventListener('mousedown', function (e) {
       if (e.button !== 0) return;
       state.dragging = true;
@@ -373,19 +444,16 @@ window.KGRenderer = (function () {
 
     window.addEventListener('mousemove', function (e) {
       if (state.dragging && state.dragStart) {
-        const rect = svg.getBoundingClientRect();
-        const scaleX = state.vbStart.w / rect.width;
-        const scaleY = state.vbStart.h / rect.height;
-        state.vb.x = state.vbStart.x - (e.clientX - state.dragStart.x) * scaleX;
-        state.vb.y = state.vbStart.y - (e.clientY - state.dragStart.y) * scaleY;
+        const scale = mmPerCssPx(state.vbStart);
+        state.viewMode = 'custom';
+        state.vb.x = state.vbStart.x - (e.clientX - state.dragStart.x) * scale;
+        state.vb.y = state.vbStart.y - (e.clientY - state.dragStart.y) * scale;
         applyViewBox();
       } else if (cb.onCursorMove) {
         const rect = svg.getBoundingClientRect();
         if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
           const p = clientToSvg(e.clientX, e.clientY);
-          const xMm = p.x;
-          const yFromBot = G.A3_H - p.y;
-          cb.onCursorMove(xMm, yFromBot);
+          cb.onCursorMove(p.x, G.A3_H - p.y);
         }
       }
     });
@@ -395,6 +463,119 @@ window.KGRenderer = (function () {
         state.dragging = false;
         svg.style.cursor = 'grab';
       }
+    });
+
+    // Desktop double-click on left/right edges or center (guarded against synthetic touch events)
+    svg.addEventListener('dblclick', function (e) {
+      if (Date.now() - state.lastTouchEndTime < 550) return;
+      const zone = getTapZone(e.clientX);
+      if (zone === 'left' || zone === 'right') {
+        if (cb.onEdgeDoubleTap) cb.onEdgeDoubleTap(zone, 1);
+      } else {
+        const mode = toggleFocusFit();
+        if (cb.onCenterDoubleTap) cb.onCenterDoubleTap(mode);
+      }
+    });
+
+    // ==================== TOUCH CONTROLS (PAN + PINCH-ZOOM + DOUBLE-TAP) ====================
+    function touchDist(t1, t2) {
+      return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    }
+
+    svg.addEventListener('touchstart', function (e) {
+      if (e.touches.length === 1) {
+        const t = e.touches[0];
+        state.touchMode = 'pan';
+        state.touchStartPt = { x: t.clientX, y: t.clientY };
+        state.vbStart = Object.assign({}, state.vb);
+        state.touchMoved = false;
+      } else if (e.touches.length === 2) {
+        e.preventDefault();
+        state.touchMode = 'pinch';
+        state.touchMoved = true;
+        state.lastTapTime = 0;
+        state.streakZone = null;
+        const t1 = e.touches[0], t2 = e.touches[1];
+        state.pinchStartDist = Math.max(10, touchDist(t1, t2));
+        const midX = (t1.clientX + t2.clientX) / 2;
+        const midY = (t1.clientY + t2.clientY) / 2;
+        state.pinchStartSvgMid = clientToSvg(midX, midY);
+        state.pinchStartVb = Object.assign({}, state.vb);
+      }
+    }, { passive: false });
+
+    svg.addEventListener('touchmove', function (e) {
+      if (state.touchMode === 'pan' && e.touches.length === 1 && state.touchStartPt) {
+        const t = e.touches[0];
+        const dx = t.clientX - state.touchStartPt.x;
+        const dy = t.clientY - state.touchStartPt.y;
+        if (!state.touchMoved && Math.hypot(dx, dy) > 8) {
+          state.touchMoved = true;
+        }
+        if (state.touchMoved) {
+          e.preventDefault();
+          const scale = mmPerCssPx(state.vbStart);
+          state.viewMode = 'custom';
+          state.vb.x = state.vbStart.x - dx * scale;
+          state.vb.y = state.vbStart.y - dy * scale;
+          applyViewBox();
+        }
+      } else if (state.touchMode === 'pinch' && e.touches.length === 2 && state.pinchStartVb) {
+        e.preventDefault();
+        const t1 = e.touches[0], t2 = e.touches[1];
+        const curDist = Math.max(10, touchDist(t1, t2));
+        const zoomFactor = state.pinchStartDist / curDist;
+        const newW = G.clamp(state.pinchStartVb.w * zoomFactor, 40, G.A3_W * 1.9);
+        const newH = newW * (G.A3_H / G.A3_W);
+
+        // Keep pinchStartSvgMid anchored under the current finger midpoint
+        const midX = (t1.clientX + t2.clientX) / 2;
+        const midY = (t1.clientY + t2.clientY) / 2;
+        const rect = svg.getBoundingClientRect();
+        const scale = Math.max(newW / rect.width, newH / rect.height);
+        const renderedW = newW / scale;
+        const renderedH = newH / scale;
+        const offsetX = (rect.width - renderedW) / 2;
+        const offsetY = (rect.height - renderedH) / 2;
+        const fx = (midX - rect.left - offsetX) / renderedW;
+        const fy = (midY - rect.top - offsetY) / renderedH;
+
+        state.viewMode = 'custom';
+        state.vb = {
+          x: state.pinchStartSvgMid.x - fx * newW,
+          y: state.pinchStartSvgMid.y - fy * newH,
+          w: newW,
+          h: newH
+        };
+        applyViewBox();
+      }
+    }, { passive: false });
+
+    svg.addEventListener('touchend', function (e) {
+      state.lastTouchEndTime = Date.now();
+      if (state.touchMode === 'pan' && !state.touchMoved && e.changedTouches.length === 1) {
+        e.preventDefault(); // Prevents iOS Safari double-tap-to-zoom on canvas
+        const t = e.changedTouches[0];
+        handleDiscreteTap(t.clientX);
+      }
+
+      if (e.touches.length === 1) {
+        // Transition smoothly from 2-finger pinch back to 1-finger pan
+        const t = e.touches[0];
+        state.touchMode = 'pan';
+        state.touchStartPt = { x: t.clientX, y: t.clientY };
+        state.vbStart = Object.assign({}, state.vb);
+        state.touchMoved = true;
+      } else if (e.touches.length === 0) {
+        state.touchMode = 'none';
+        state.touchStartPt = null;
+      }
+    }, { passive: false });
+
+    svg.addEventListener('touchcancel', function () {
+      state.touchMode = 'none';
+      state.touchStartPt = null;
+      state.touchMoved = false;
     });
 
     function exportSVG(filename) {
@@ -441,6 +622,7 @@ window.KGRenderer = (function () {
       },
       fitA3,
       focusDrawing,
+      toggleFocusFit,
       zoomBy,
       exportSVG
     };
