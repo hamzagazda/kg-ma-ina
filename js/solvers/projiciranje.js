@@ -192,21 +192,32 @@ window.KGSolverProjiciranje = (function () {
     const lB = lbl(parsed, 'B');
     const lV = lbl(parsed, 'V');
     const isEdgeAB = parsed.baseMode === 'edge_AB';
+    const isDiagAC = parsed.baseMode === 'diag_AC';
 
     let nSides = parsed.nSides || 4;
     if (parsed.solid === 'tetraedar' || parsed.solid === 'oktaedar') nSides = 3;
-    if (parsed.solid === 'kocka' || parsed.solid === 'heksaedar') nSides = 4;
+    if (parsed.solid === 'kocka' || parsed.solid === 'heksaedar' || isDiagAC) nSides = 4;
 
     const nPlane = G.planeNormal(E);
     const { n: nPl } = planeBasisFromNormal(nPlane);
 
-    let S, A, B = null;
+    let S, A, B = null, C = null;
     const notes = [];
 
     sb.addMongeAxes(130, 120, 125, 130);
     const traces = drawPlaneTraces(sb, monge, E, lE);
 
-    if (isEdgeAB) {
+    if (isDiagAC) {
+      const rawA = parsed.points.A;
+      const rawC = parsed.points.C;
+      A = G.solvePointOnPlane(E, rawA);
+      C = G.solvePointOnPlane(E, rawC);
+      if (G.dist3(A, C) < 1e-4) throw new Error(`Tačke dijagonale ${lA} i ${lbl(parsed, 'C')} se poklapaju.`);
+      constructPointOnPlane(sb, monge, lA, rawA, A, traces);
+      constructPointOnPlane(sb, monge, lbl(parsed, 'C'), rawC, C, traces);
+      S = G.scale3(G.add3(A, C), 0.5);
+      notes.push({ level: 'info', text: `Središte kvadrata ${lS} = polovište dijagonale ${lA}${lbl(parsed, 'C')} (d = ${G.fmt(G.dist3(A, C))} mm).` });
+    } else if (isEdgeAB) {
       const rawA = parsed.points.A;
       const rawB = parsed.points.B;
       A = G.solvePointOnPlane(E, rawA);
@@ -214,7 +225,6 @@ window.KGSolverProjiciranje = (function () {
       constructPointOnPlane(sb, monge, lA, rawA, A, traces);
       constructPointOnPlane(sb, monge, lB, rawB, B, traces);
 
-      // Compute center S of regular n-gon in plane E from edge A -> B
       const edgeVec = G.sub3(B, A);
       const edgeLen = G.len3(edgeVec);
       if (edgeLen < 1e-4) throw new Error(`Tačke ${lA} i ${lB} se poklapaju.`);
@@ -274,17 +284,34 @@ window.KGSolverProjiciranje = (function () {
       rabA = rabbatPoint(monge, A, traces.hA, traces.hB, outDir);
       rabS = rabbatPoint(monge, S, traces.hA, traces.hB, outDir);
 
-      sb.addLine('Obaranje ravnine E', `Povuci paralelu sa eH' iz ${lA}' (dužine z)`, `Iz ${lA}' povuci paralelu sa eH' dužine z = ${G.fmt(Math.abs(A.z))} mm -> ${lA}o.`, rabA.pH, rabA.pO, 'construction');
-      sb.addPoint('Obaranje ravnine E', `Označi tačku ${lA}o`, `Pomoćna tačka ${lA}o za određivanje priklonice po.`, rabA.pO, `${lA}o`);
-      sb.addLine('Obaranje ravnine E', `Povuci okomicu iz ${lA}' na eH' i produži`, `Kroz ${lA}' povuci okomicu na trag eH'.`, rabA.foot, rabA.pTrue, 'construction');
-      sb.addLine('Obaranje ravnine E', `Spoji presjek na eH' sa ${lA}o (priklonica po)`, `Prava udaljenost od eH' iznosi ${G.fmt(rabA.trueDist)} mm.`, rabA.foot, rabA.pO, 'trace', 'po');
-      sb.addArc('Obaranje ravnine E', `Šestarom prenesi po -> (${lA})`, `Zabodi šestar u presjek na eH', otvori do ${lA}o (r = ${G.fmt(rabA.trueDist)} mm) -> (${lA}).`, rabA.foot, rabA.trueDist, rabA.pO, rabA.pTrue, 'arc');
+      const aX = monge.X(A.x), aF = monge.F(A);
+      const sX = monge.X(S.x), sF = monge.F(S);
+
+      sb.addLine('Obaranje ravnine E', `Prenesi z(${lA}) = ${G.fmt(Math.abs(A.z))} mm paralelno sa eH' → ${lA}o`, `Uzmi visinu z(${lA}) iz 2. projekcije (od x-ose do ${lA}'') i nanesi je iz ${lA}' paralelno sa tragom eH' → ${lA}o.`, rabA.pH, rabA.pO, 'construction', '', {
+        tool: 'ruler',
+        parallel: { a: traces.hA, b: traces.hB, label: "∥ eH'" },
+        measure: { a: aX, b: aF, label: `UZMI z=${G.fmt(Math.abs(A.z))} mm`, tool: 'compass', to: rabA.pO, destA: rabA.pH, destB: rabA.pO }
+      });
+      sb.addPoint('Obaranje ravnine E', `Označi tačku ${lA}o`, `Pomoćna tačka ${lA}o na visini z(${lA}) paralelno sa eH'.`, rabA.pO, `${lA}o`);
+      sb.addLine('Obaranje ravnine E', `Povuci okomicu iz ${lA}' na eH' i produži`, `Postavi trokut pod 90° na trag eH' kroz ${lA}' i produži na stranu obaranja.`, rabA.foot, rabA.pTrue, 'construction', '', {
+        tool: 'setsquare',
+        perp: { at: rabA.foot, a: traces.hA, b: traces.hB, label: "⊥ eH'" }
+      });
+      sb.addLine('Obaranje ravnine E', `Spoji podnožje na eH' sa ${lA}o (priklonica po)`, `Dužina ove hipotenuze (po = ${G.fmt(rabA.trueDist)} mm) je prava udaljenost tačke ${lA} od traga eH'.`, rabA.foot, rabA.pO, 'trace', 'po', { tool: 'ruler' });
+      sb.addArc('Obaranje ravnine E', `Šestarom prenesi po → (${lA})`, `Zabodi šestar u presjek na eH', otvori do ${lA}o (r = ${G.fmt(rabA.trueDist)} mm) i prenesi lukom na okomicu → (${lA}).`, rabA.foot, rabA.trueDist, rabA.pO, rabA.pTrue, 'arc');
       sb.addPoint('Obaranje ravnine E', `Označi oborenu tačku (${lA})`, `Pravi položaj vrha ${lA} u oborenoj ravnini.`, rabA.pTrue, `(${lA})`);
 
-      sb.addLine('Obaranje ravnine E', `Povuci paralelu sa eH' iz ${lS}' (dužine z)`, `Iz ${lS}' povuci paralelu sa eH' dužine z = ${G.fmt(Math.abs(S.z))} mm -> ${lS}o.`, rabS.pH, rabS.pO, 'construction');
+      sb.addLine('Obaranje ravnine E', `Prenesi z(${lS}) = ${G.fmt(Math.abs(S.z))} mm paralelno sa eH' → ${lS}o`, `Uzmi visinu z(${lS}) iz 2. projekcije (od x-ose do ${lS}'') i nanesi paralelno sa eH' iz ${lS}' → ${lS}o.`, rabS.pH, rabS.pO, 'construction', '', {
+        tool: 'ruler',
+        parallel: { a: traces.hA, b: traces.hB, label: "∥ eH'" },
+        measure: { a: sX, b: sF, label: `UZMI z=${G.fmt(Math.abs(S.z))} mm`, tool: 'compass', to: rabS.pO, destA: rabS.pH, destB: rabS.pO }
+      });
       sb.addPoint('Obaranje ravnine E', `Označi tačku ${lS}o`, `Pomoćna tačka ${lS}o za obaranje središta.`, rabS.pO, `${lS}o`);
-      sb.addLine('Obaranje ravnine E', `Povuci okomicu iz ${lS}' na eH'`, `Kroz ${lS}' povuci okomicu na trag eH'.`, rabS.foot, rabS.pTrue, 'construction');
-      sb.addArc('Obaranje ravnine E', `Šestarom prenesi do ${lS}o -> (${lS})`, `Prenesi šestarom r = ${G.fmt(rabS.trueDist)} mm -> (${lS}).`, rabS.foot, rabS.trueDist, rabS.pO, rabS.pTrue, 'arc');
+      sb.addLine('Obaranje ravnine E', `Povuci okomicu iz ${lS}' na eH'`, `Postavi trokut pod 90° na eH' kroz ${lS}'.`, rabS.foot, rabS.pTrue, 'construction', '', {
+        tool: 'setsquare',
+        perp: { at: rabS.foot, a: traces.hA, b: traces.hB, label: "⊥ eH'" }
+      });
+      sb.addArc('Obaranje ravnine E', `Šestarom prenesi do ${lS}o → (${lS})`, `Zabodi šestar na eH', otvori do ${lS}o (r = ${G.fmt(rabS.trueDist)} mm) i prenesi na okomicu → (${lS}).`, rabS.foot, rabS.trueDist, rabS.pO, rabS.pTrue, 'arc');
       sb.addPoint('Obaranje ravnine E', `Označi oboreno središte (${lS})`, `Pravi položaj središta u oborenoj ravnini.`, rabS.pTrue, `(${lS})`);
 
       const Rtrue = G.dist2(rabS.pTrue, rabA.pTrue);
@@ -296,20 +323,29 @@ window.KGSolverProjiciranje = (function () {
       );
 
       const baseTrue2D = base3D.map(pt3 => rabbatPoint(monge, pt3, traces.hA, traces.hB, outDir).pTrue);
+      const sideTrueLen = G.dist2(baseTrue2D[0], baseTrue2D[1]);
       for (let i = 1; i < nSides; i++) {
-        sb.addPoint('Prava veličina osnove u (E)', `Označi oboreni vrh (${baseNames[i]})`, `Na opisanoj kružnici podijeli na ${nSides} jednakih dijelova -> (${baseNames[i]}).`, baseTrue2D[i], `(${baseNames[i]})`);
+        sb.addPoint('Prava veličina osnove u (E)', `Označi oboreni vrh (${baseNames[i]})`, `Šestarom na kružnici odmjeri dužinu stranice a = ${G.fmt(sideTrueLen)} mm od (${baseNames[i - 1]}) → (${baseNames[i]}).`, baseTrue2D[i], `(${baseNames[i]})`, 'point', {
+          measure: { a: baseTrue2D[0], b: baseTrue2D[1], label: `a = ${G.fmt(sideTrueLen)} mm`, tool: 'compass', to: baseTrue2D[i], destA: baseTrue2D[i - 1], destB: baseTrue2D[i] }
+        });
       }
       for (let i = 0; i < nSides; i++) {
         const j = (i + 1) % nSides;
-        sb.addLine('Prava veličina osnove u (E)', `Spoji (${baseNames[i]})–(${baseNames[j]}) u pravoj veličini`, `Stranica pravilne osnove a = ${G.fmt(G.dist2(baseTrue2D[i], baseTrue2D[j]))} mm.`, baseTrue2D[i], baseTrue2D[j], 'construction');
+        sb.addLine('Prava veličina osnove u (E)', `Spoji (${baseNames[i]})–(${baseNames[j]}) u pravoj veličini`, `Stranica pravilne osnove a = ${G.fmt(G.dist2(baseTrue2D[i], baseTrue2D[j]))} mm.`, baseTrue2D[i], baseTrue2D[j], 'construction', '', { tool: 'ruler' });
       }
 
       for (let i = 1; i < nSides; i++) {
         const rab = rabbatPoint(monge, base3D[i], traces.hA, traces.hB, outDir);
-        sb.addLine('Vraćanje osnove u 1. projekciju', `Okomica iz (${baseNames[i]}) na eH'`, `Iz (${baseNames[i]}) povuci okomicu na eH'.`, rab.pTrue, rab.foot, 'construction');
-        sb.addArc('Vraćanje osnove u 1. projekciju', `Vrati (${baseNames[i]}) šestarom -> ${baseNames[i]}o`, `Prenesi šestarom r = ${G.fmt(rab.trueDist)} mm na priklonicu.`, rab.foot, rab.trueDist, rab.pTrue, rab.pO, 'arc');
-        sb.addLine('Vraćanje osnove u 1. projekciju', `Iz ${baseNames[i]}o paralelno sa eH' -> ${baseNames[i]}'`, `Paralela sa eH' do presjeka sa okomicom daje ${baseNames[i]}'.`, rab.pO, rab.pH, 'construction');
-        sb.addPoint('Vraćanje osnove u 1. projekciju', `Označi ${baseNames[i]}'`, `Prva projekcija vrha ${baseNames[i]}.`, rab.pH, `${baseNames[i]}'`);
+        sb.addLine('Vraćanje osnove u 1. projekciju', `Okomica iz (${baseNames[i]}) na eH'`, `Postavi trokut pod 90° na eH' kroz (${baseNames[i]}) i povuci okomicu do traga.`, rab.pTrue, rab.foot, 'construction', '', {
+          tool: 'setsquare',
+          perp: { at: rab.foot, a: traces.hA, b: traces.hB, label: "⊥ eH'" }
+        });
+        sb.addArc('Vraćanje osnove u 1. projekciju', `Šestarom vrati (${baseNames[i]}) na priklonicu → ${baseNames[i]}o`, `Zabodi šestar na eH', otvori do (${baseNames[i]}) (r = ${G.fmt(rab.trueDist)} mm) i prenesi na paralelu sa po → ${baseNames[i]}o.`, rab.foot, rab.trueDist, rab.pTrue, rab.pO, 'arc');
+        sb.addLine('Vraćanje osnove u 1. projekciju', `Iz ${baseNames[i]}o paralelno sa eH' → ${baseNames[i]}'`, `Prisloni lenjir uz eH', klizni do ${baseNames[i]}o i povuci paralelu do okomice iz (${baseNames[i]}) → ${baseNames[i]}'.`, rab.pO, rab.pH, 'construction', '', {
+          tool: 'ruler',
+          parallel: { a: traces.hA, b: traces.hB, label: "∥ eH'" }
+        });
+        sb.addPoint('Vraćanje osnove u 1. projekciju', `Označi ${baseNames[i]}'`, `Presjek paralele i okomice daje prvu projekciju vrha ${baseNames[i]}'.`, rab.pH, `${baseNames[i]}'`);
       }
     } else {
       // Horizontal plane: H' is already true shape
@@ -410,20 +446,31 @@ window.KGSolverProjiciranje = (function () {
         let perpPo = G.perp2(dirPo);
         if (G.dot2(G.sub2(eH, rabA.pH), perpPo) < 0) perpPo = G.scale2(perpPo, -1);
         const Eo = G.add2(rabA.pO, G.scale2(perpPo, height));
-        sb.addLine('Gornja osnova (1. projekcija)', `Okomica na po iz ${lA}o dužine ${G.fmt(height)} mm -> ${topLetters[0]}o`, `Nanesi visinu ${G.fmt(height)} mm okomito na priklonicu po.`, rabA.pO, Eo, 'construction');
-        sb.addLine('Gornja osnova (1. projekcija)', `Iz ${topLetters[0]}o paralelno sa eH' -> ${topLetters[0]}'`, `Paralela sa eH' do okomice iz ${lA}' daje ${topLetters[0]}'.`, Eo, eH, 'construction');
+        sb.addLine('Gornja osnova (1. projekcija)', `Okomica na po iz ${lA}o dužine ${G.fmt(height)} mm → ${topLetters[0]}o`, `Postavi trokut pod 90° na priklonicu po u tački ${lA}o i nanesi dužinu ${G.fmt(height)} mm → ${topLetters[0]}o.`, rabA.pO, Eo, 'construction', '', {
+          tool: 'setsquare',
+          perp: { at: rabA.pO, a: rabA.foot, b: rabA.pO, label: '⊥ po' }
+        });
+        sb.addLine('Gornja osnova (1. projekcija)', `Iz ${topLetters[0]}o paralelno sa eH' → ${topLetters[0]}'`, `Prisloni lenjir uz eH', klizni do ${topLetters[0]}o i povuci paralelu do okomice iz ${lA}' → ${topLetters[0]}'.`, Eo, eH, 'construction', '', {
+          tool: 'ruler',
+          parallel: { a: traces.hA, b: traces.hB, label: "∥ eH'" }
+        });
       }
       sb.addPoint('Gornja osnova (1. projekcija)', `Označi vrh ${topLetters[0]}'`, `Prva projekcija vrha ${topLetters[0]}.`, eH, `${topLetters[0]}'`);
 
       allVerts3D.push(E3);
       allNames.push(topLetters[0]);
 
+      const projEdgeLen = G.dist2(baseH[0], eH);
       for (let i = 1; i < nSides; i++) {
         const top3 = G.add3(base3D[i], shiftVec);
         allVerts3D.push(top3);
         allNames.push(topLetters[i]);
         const tH = monge.H(top3);
-        sb.addLine('Gornja osnova (1. projekcija)', `Prenesi paralelno ${baseNames[0]}'${topLetters[0]}' iz ${baseNames[i]}' -> ${topLetters[i]}'`, `Paralelni pomak dužine ${G.fmt(G.dist2(baseH[0], eH))} mm daje ${topLetters[i]}'.`, baseH[i], tH, 'construction');
+        sb.addLine('Gornja osnova (1. projekcija)', `Iz ${baseNames[i]}' paralelno sa ${baseNames[0]}'${topLetters[0]}' (d = ${G.fmt(projEdgeLen)} mm) → ${topLetters[i]}'`, `Prisloni lenjir uz ${baseNames[0]}'${topLetters[0]}', klizni do ${baseNames[i]}' i šestarom prenesi istu dužinu (${G.fmt(projEdgeLen)} mm) → ${topLetters[i]}'.`, baseH[i], tH, 'construction', '', {
+          tool: 'ruler',
+          parallel: { a: baseH[0], b: eH, label: `∥ ${baseNames[0]}'${topLetters[0]}'` },
+          measure: { a: baseH[0], b: eH, label: `UZMI d=${G.fmt(projEdgeLen)} mm`, tool: 'compass', to: tH, destA: baseH[i], destB: tH }
+        });
         sb.addPoint('Gornja osnova (1. projekcija)', `Označi vrh ${topLetters[i]}'`, `Prva projekcija vrha ${topLetters[i]}.`, tH, `${topLetters[i]}'`);
       }
 
@@ -831,20 +878,134 @@ window.KGSolverProjiciranje = (function () {
       }
     }
 
+    // Draw full explicit obaranje of plane E(p, A) so EVERY vertex B, C, D... is visibly constructed!
     const allH = verts.map(v => monge.H(v));
     const allF = verts.map(v => monge.F(v));
 
-    for (let i = 1; i < verts.length; i++) {
-      const parent = i < nSides ? 0 : (solidKind === 'piramida' || solidKind === 'tetraedar' ? 0 : i - nSides);
-      sb.addLine(
-        '1. projekcija tijela (H)',
-        `Konstruiši vrh ${names[i]}'`,
-        i < nSides
-          ? `Vraćanjem iz obaranja ravnine osnove dobijaš vrh ${names[i]}' (brid a = ${G.fmt(edgeLen)} mm).`
-          : `Konstruiši gornji vrh ${names[i]}' okomito na ravninu osnove.`,
-        allH[parent], allH[i], 'construction'
-      );
-      sb.addPoint('1. projekcija tijela (H)', `Označi ${names[i]}'`, `Prva projekcija vrha ${names[i]}.`, allH[i], `${names[i]}'`);
+    // Find valid horizontal trace eH' for obaranje (if plane is non-horizontal)
+    const pEx2 = (Math.abs(dPlane) > 1e-4 && isFinite(traceE.ex)) ? monge.X(traceE.ex) : null;
+    const pEy2 = (Math.abs(dPlane) > 1e-4 && isFinite(traceE.ey)) ? monge.Y(traceE.ey) : null;
+    let ehA = null, ehB = null;
+    if (pEx2 && pEy2 && G.dist2(pEx2, pEy2) > 1 && G.dist2(pEx2, pEy2) < 600) {
+      [ehA, ehB] = G.extendSeg2(pEx2, pEy2, 20, 40);
+    } else if (PH3 && Math.abs(nPl.x) + Math.abs(nPl.y) > 1e-4) {
+      const uH = G.norm2({ x: -nPl.y, y: nPl.x });
+      ehA = G.sub2(monge.H(PH3), G.scale2(uH, 60));
+      ehB = G.add2(monge.H(PH3), G.scale2(uH, 60));
+    }
+
+    if (ehA && ehB) {
+      const aH0 = monge.H(A);
+      const footA0 = G.footOnLine2(aH0, ehA, ehB);
+      let oDir = G.sub2(aH0, footA0);
+      if (G.len2(oDir) < G.EPS) oDir = G.perp2(G.norm2(G.sub2(ehB, ehA)));
+      else oDir = G.norm2(oDir);
+
+      const rabA = rabbatPoint(monge, A, ehA, ehB, oDir);
+      const rabBase = base3D.map(pt => rabbatPoint(monge, pt, ehA, ehB, oDir));
+
+      // Obaranje A -> (A)
+      sb.addLine('Obaranje ravnine osnove (E)', `Prenesi z(${lA}) = ${G.fmt(Math.abs(A.z))} mm ∥ eH' → ${lA}o`, `Uzmi visinu z(${lA}) iz 2. projekcije (od x-ose do ${lA}'') i nanesi paralelno sa eH' iz ${lA}' → ${lA}o.`, rabA.pH, rabA.pO, 'construction', '', {
+        tool: 'ruler',
+        parallel: { a: ehA, b: ehB, label: "∥ eH'" },
+        measure: { a: monge.X(A.x), b: monge.F(A), label: `UZMI z=${G.fmt(Math.abs(A.z))} mm`, tool: 'compass', to: rabA.pO, destA: rabA.pH, destB: rabA.pO }
+      });
+      sb.addLine('Obaranje ravnine osnove (E)', `Povuci okomicu iz ${lA}' na eH'`, `Postavi trokut pod 90° na trag eH' kroz ${lA}' i produži na stranu obaranja.`, rabA.foot, rabA.pTrue, 'construction', '', {
+        tool: 'setsquare',
+        perp: { at: rabA.foot, a: ehA, b: ehB, label: "⊥ eH'" }
+      });
+      sb.addLine('Obaranje ravnine osnove (E)', `Spoji podnožje sa ${lA}o (priklonica po)`, `Prava udaljenost tačke ${lA} od traga eH' je po = ${G.fmt(rabA.trueDist)} mm.`, rabA.foot, rabA.pO, 'trace', 'po', { tool: 'ruler' });
+      sb.addArc('Obaranje ravnine osnove (E)', `Šestarom prenesi po → (${lA})`, `Zabodi šestar na eH', otvori do ${lA}o (r = ${G.fmt(rabA.trueDist)} mm) i prenesi na okomicu → (${lA}).`, rabA.foot, rabA.trueDist, rabA.pO, rabA.pTrue, 'arc');
+      sb.addPoint('Obaranje ravnine osnove (E)', `Označi oboreni vrh (${lA})`, `Pravi položaj vrha ${lA} u oborenoj ravnini osnove.`, rabA.pTrue, `(${lA})`);
+
+      // Oboreni pravac (p)
+      const rabM = rabbatPoint(monge, M, ehA, ehB, oDir);
+      const rabN = rabbatPoint(monge, N, ehA, ehB, oDir);
+      const [pT1, pT2] = G.extendSeg2(rabM.pTrue, rabN.pTrue, 18, 18);
+      sb.addLine('Obaranje ravnine osnove (E)', 'Povuci oboreni pravac (p)', `Obaranjem tačaka ${lM} i ${lN} na isti način dobijaš oboreni pravac (p) na kojem leži brid osnove.`, pT1, pT2, 'trace', '(p)', { tool: 'ruler' });
+
+      // Construct true-shape base vertices (B), (C), (D)... step by step!
+      if (nSides === 4) {
+        // Kocka / 4-strana prizma: B is perpendicular foot from (A) to (p), C is at distance a along (p), D completes square!
+        sb.addLine('Prava veličina osnove u (E)', `Okomica iz (${lA}) na (p) → (${names[1]})`, `Postavi trokut pod 90° na oboreni pravac (p) kroz (${lA}) — presjek daje (${names[1]}), a dužina je brid a = ${G.fmt(edgeLen)} mm.`, rabBase[0].pTrue, rabBase[1].pTrue, 'construction', '', {
+          tool: 'setsquare',
+          perp: { at: rabBase[1].pTrue, a: pT1, b: pT2, label: '⊥ (p)' }
+        });
+        sb.addPoint('Prava veličina osnove u (E)', `Označi (${names[1]}) (brid a = ${G.fmt(edgeLen)} mm)`, `Podnožje okomice iz (${lA}) na (p) je vrh (${names[1]}).`, rabBase[1].pTrue, `(${names[1]})`);
+
+        sb.addLine('Prava veličina osnove u (E)', `Šestarom prenesi a = ${G.fmt(edgeLen)} mm duž (p) → (${names[2]})`, `Uzmi šestarom dužinu a = |(${lA})(${names[1]})| = ${G.fmt(edgeLen)} mm, zabodi u (${names[1]}) i nanesi duž pravca (p) → (${names[2]}).`, rabBase[1].pTrue, rabBase[2].pTrue, 'construction', '', {
+          measure: { a: rabBase[0].pTrue, b: rabBase[1].pTrue, label: `UZMI a=${G.fmt(edgeLen)} mm`, tool: 'compass', to: rabBase[2].pTrue, destA: rabBase[1].pTrue, destB: rabBase[2].pTrue }
+        });
+        sb.addPoint('Prava veličina osnove u (E)', `Označi (${names[2]})`, `Vrh (${names[2]}) na pravcu (p) na udaljenosti a = ${G.fmt(edgeLen)} mm od (${names[1]}).`, rabBase[2].pTrue, `(${names[2]})`);
+
+        sb.addLine('Prava veličina osnove u (E)', `Iz (${lA}) paralelno sa (p) dužine a → (${names[3]})`, `Prisloni lenjir uz (p), klizni do (${lA}) i nanesi šestarom istu dužinu a = ${G.fmt(edgeLen)} mm → (${names[3]}).`, rabBase[0].pTrue, rabBase[3].pTrue, 'construction', '', {
+          tool: 'ruler',
+          parallel: { a: pT1, b: pT2, label: '∥ (p)' },
+          measure: { a: rabBase[0].pTrue, b: rabBase[1].pTrue, label: `UZMI a=${G.fmt(edgeLen)} mm`, tool: 'compass', to: rabBase[3].pTrue, destA: rabBase[0].pTrue, destB: rabBase[3].pTrue }
+        });
+        sb.addPoint('Prava veličina osnove u (E)', `Označi (${names[3]})`, `Četvrti vrh kvadrata u pravoj veličini.`, rabBase[3].pTrue, `(${names[3]})`);
+      } else {
+        for (let i = 1; i < nSides; i++) {
+          sb.addPoint('Prava veličina osnove u (E)', `Označi oboreni vrh (${names[i]})`, `Vrh pravilne ${nSides}-strane osnove u oborenoj ravnini (brid a = ${G.fmt(edgeLen)} mm).`, rabBase[i].pTrue, `(${names[i]})`);
+          sb.addLine('Prava veličina osnove u (E)', `Spoji (${names[i - 1]})–(${names[i]})`, `Stranica osnove u pravoj veličini a = ${G.fmt(edgeLen)} mm.`, rabBase[i - 1].pTrue, rabBase[i].pTrue, 'construction', '', { tool: 'ruler' });
+        }
+      }
+
+      // Return every base vertex (B), (C), (D)... back into 1st projection H with explicit perpendicular + compass!
+      for (let i = 1; i < nSides; i++) {
+        const rb = rabBase[i];
+        sb.addLine('Vraćanje osnove u 1. projekciju', `Okomica iz (${names[i]}) na trag eH' → ${names[i]}'`, `Postavi trokut pod 90° na eH' kroz (${names[i]}) i vrati tačku u 1. projekciju (presjek sa p' ili afinitetom) → ${names[i]}'.`, rb.pTrue, rb.pH, 'construction', '', {
+          tool: 'setsquare',
+          perp: { at: rb.foot, a: ehA, b: ehB, label: "⊥ eH'" }
+        });
+        sb.addPoint('Vraćanje osnove u 1. projekciju', `Označi ${names[i]}'`, `Prva projekcija vrha ${names[i]} osnove.`, rb.pH, `${names[i]}'`);
+      }
+
+      // Height / upper vertices with explicit parallel + compass transfer!
+      const hVal = solidKind === 'tetraedar' ? edgeLen * Math.sqrt(2 / 3) : (solidKind === 'kocka' ? edgeLen : (parsed.v || edgeLen * 1.3));
+      if (solidKind === 'tetraedar' || solidKind === 'piramida') {
+        const vIdx = nSides;
+        const sH0 = monge.H(S3);
+        sb.addLine('Visina tijela (1. projekcija)', `Okomica iz težišta S' na eH' (visina v = ${G.fmt(hVal)} mm) → ${names[vIdx]}'`, `Iz težišta osnove S' povuci okomicu na eH' i preko priklonice po nanesi pravu visinu v = ${G.fmt(hVal)} mm → ${names[vIdx]}'.`, sH0, allH[vIdx], 'construction', '', {
+          tool: 'setsquare',
+          perp: { at: G.footOnLine2(sH0, ehA, ehB), a: ehA, b: ehB, label: "⊥ eH'" }
+        });
+        sb.addPoint('Visina tijela (1. projekcija)', `Označi vrh ${names[vIdx]}'`, `Prva projekcija vrha ${names[vIdx]}.`, allH[vIdx], `${names[vIdx]}'`);
+      } else {
+        // First top corner E' constructed from Ao perpendicular to po!
+        const eIdx = nSides;
+        const dirPo = G.norm2(G.sub2(rabA.pO, rabA.foot));
+        let perpPo = G.perp2(dirPo);
+        if (G.dot2(G.sub2(allH[eIdx], rabA.pH), perpPo) < 0) perpPo = G.scale2(perpPo, -1);
+        const Eo = G.add2(rabA.pO, G.scale2(perpPo, hVal));
+
+        sb.addLine('Gornja osnova (1. projekcija)', `Okomica na po iz ${lA}o dužine ${G.fmt(hVal)} mm → ${names[eIdx]}o`, `Postavi trokut pod 90° na priklonicu po u ${lA}o i nanesi visinu ${G.fmt(hVal)} mm → ${names[eIdx]}o.`, rabA.pO, Eo, 'construction', '', {
+          tool: 'setsquare',
+          perp: { at: rabA.pO, a: rabA.foot, b: rabA.pO, label: '⊥ po' }
+        });
+        sb.addLine('Gornja osnova (1. projekcija)', `Iz ${names[eIdx]}o paralelno sa eH' → ${names[eIdx]}'`, `Prisloni lenjir uz eH', klizni do ${names[eIdx]}o i povuci paralelu do okomice iz ${lA}' → ${names[eIdx]}'.`, Eo, allH[eIdx], 'construction', '', {
+          tool: 'ruler',
+          parallel: { a: ehA, b: ehB, label: "∥ eH'" }
+        });
+        sb.addPoint('Gornja osnova (1. projekcija)', `Označi vrh ${names[eIdx]}'`, `Prva projekcija prvog gornjeg vrha ${names[eIdx]}'.`, allH[eIdx], `${names[eIdx]}'`);
+
+        const projH = G.dist2(allH[0], allH[eIdx]);
+        for (let i = 1; i < nSides; i++) {
+          const topIdx = nSides + i;
+          sb.addLine('Gornja osnova (1. projekcija)', `Iz ${names[i]}' paralelno sa ${lA}'${names[eIdx]}' (d = ${G.fmt(projH)} mm) → ${names[topIdx]}'`, `Prisloni lenjir uz ${lA}'${names[eIdx]}', klizni do ${names[i]}' i šestarom prenesi istu dužinu (${G.fmt(projH)} mm) → ${names[topIdx]}'.`, allH[i], allH[topIdx], 'construction', '', {
+            tool: 'ruler',
+            parallel: { a: allH[0], b: allH[eIdx], label: `∥ ${lA}'${names[eIdx]}'` },
+            measure: { a: allH[0], b: allH[eIdx], label: `UZMI d=${G.fmt(projH)} mm`, tool: 'compass', to: allH[topIdx], destA: allH[i], destB: allH[topIdx] }
+          });
+          sb.addPoint('Gornja osnova (1. projekcija)', `Označi vrh ${names[topIdx]}'`, `Prva projekcija vrha ${names[topIdx]}.`, allH[topIdx], `${names[topIdx]}'`);
+        }
+      }
+    } else {
+      for (let i = 1; i < verts.length; i++) {
+        const parent = i < nSides ? 0 : (solidKind === 'piramida' || solidKind === 'tetraedar' ? 0 : i - nSides);
+        sb.addLine('1. projekcija tijela (H)', `Konstruiši vrh ${names[i]}'`, `Vrh tijela u 1. projekciji (brid a = ${G.fmt(edgeLen)} mm).`, allH[parent], allH[i], 'construction', '', { tool: 'ruler' });
+        sb.addPoint('1. projekcija tijela (H)', `Označi ${names[i]}'`, `Prva projekcija vrha ${names[i]}.`, allH[i], `${names[i]}'`);
+      }
     }
 
     emitEdges(sb, 'Vidljivost u 1. projekciji (H)', allH, names, "'", G.computeEdgeVisibility(verts, faces, { x: 0, y: 0, z: 1 }));
@@ -1063,6 +1224,14 @@ window.KGSolverProjiciranje = (function () {
     solveTetrahedronEdgeLine: solveSolidEdgeLine,
     solveCubeEdgeLine: solveSolidEdgeLine,
     solveSolidEdgeLine,
-    solveConeCylinderInPlane
+    solveConeCylinderInPlane,
+    // Shared helpers reused by pdfTasks.js
+    planeBasisFromNormal,
+    rabbatPoint,
+    emitEdges,
+    drawPlaneTraces,
+    constructPointOnPlane,
+    ellipseTangents,
+    ellipseParallelTangentOffsets
   };
 })();

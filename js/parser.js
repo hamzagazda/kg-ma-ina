@@ -184,8 +184,14 @@ window.KGParser = (function () {
       case 'solid_in_plane': {
         const planeOk = needPlane();
         const isEdgeAB = p.baseMode === 'edge_AB';
+        const isDiagAC = p.baseMode === 'diag_AC';
         let p1 = null, p2 = null;
-        if (isEdgeAB) {
+        if (isDiagAC) {
+          p1 = planeOk ? needPlanePoint('A') : null;
+          p2 = planeOk ? needPlanePoint('C') : null;
+          if (!planeOk) { needPlanePoint('A'); needPlanePoint('C'); }
+          if (p1 && p2 && same3(p1, p2)) E.push(`Tačke dijagonale ${lbl('A')} i ${lbl('C')} se poklapaju.`);
+        } else if (isEdgeAB) {
           p1 = planeOk ? needPlanePoint('A') : null;
           p2 = planeOk ? needPlanePoint('B') : null;
           if (!planeOk) { needPlanePoint('A'); needPlanePoint('B'); }
@@ -312,6 +318,10 @@ window.KGParser = (function () {
         if (!isFin(p.axisAngle)) E.push(`Nedostaje ugao koji osa ${p.type === 'rotation_horizontala' ? 'h' : 'f'} zaklapa (npr. -60°).`);
         break;
 
+      case 'pdf_task':
+        if (!p.pdfVariant) E.push('Nedostaje varijanta zadatka iz zbirke.');
+        break;
+
       default:
         break;
     }
@@ -343,6 +353,28 @@ window.KGParser = (function () {
     const angles = extractAngles(text);
     const r = extractScalar(text, ['r']);
     const v = extractScalar(text, ['v', 'h']);
+
+    // Check first if text matches one of the specialized RGGF/PDF preset structures (still honoring user-edited numbers!)
+    if (window.KGPresets && window.KGPresets.length) {
+      const norm = s => cleanText(s).toLowerCase().replace(/\s+/g, ' ');
+      const nRaw = norm(text);
+      for (const pr of window.KGPresets) {
+        if (!pr.parsed || pr.parsed.type !== 'pdf_task') continue;
+        const nPre = norm(pr.text);
+        if (nRaw === nPre || (nPre.length > 40 && nRaw.includes(nPre.slice(0, 48)))) {
+          const cloned = JSON.parse(JSON.stringify(pr.parsed));
+          if (origin) cloned.origin = origin;
+          if (triples.E) cloned.planeE = { ex: triples.E.x, ey: triples.E.y, ez: triples.E.z };
+          Object.keys(cloned.points || {}).forEach(k => {
+            if (triples[k]) cloned.points[k] = triples[k];
+          });
+          if (r !== null) cloned.r = r;
+          if (v !== null) cloned.v = v;
+          cloned.rawText = rawText;
+          return cloned;
+        }
+      }
+    }
 
     const hasRot = /rotira/.test(low);
     const hasTransf = /transformacij/.test(low);
@@ -491,7 +523,18 @@ window.KGParser = (function () {
       };
     }
 
-    if (triples.E && (isCube || isPyramid || isPrism || isTetra || isOkta || isZarub)) {
+    // Detect plane named E(...) or K(...) (e.g. "u ravnini K(-100,80,100)")
+    let planeTriple = triples.E || null;
+    let planeName = 'E';
+    if (!planeTriple) {
+      const pm = /ravnin[iea]\s+([A-Z])\s*\(/i.exec(text);
+      if (pm && triples[pm[1].toUpperCase()]) {
+        planeName = pm[1].toUpperCase();
+        planeTriple = triples[planeName];
+      }
+    }
+
+    if (planeTriple && (isCube || isPyramid || isPrism || isTetra || isOkta || isZarub)) {
       let solid = 'kocka';
       let nSides = nSidesW || 4;
       if (isZarub) { solid = 'zarubljena_piramida'; nSides = nSidesW || 4; }
@@ -500,17 +543,20 @@ window.KGParser = (function () {
       else if (isPyramid) { solid = 'piramida'; nSides = nSidesW || 4; }
       else if (isPrism) { solid = 'prizma'; nSides = nSidesW || 4; }
 
-      const baseMode = (!triples.S && triples.A && triples.B) ? 'edge_AB' : 'center_SA';
+      const isDiag = /dijagonal/i.test(low) && triples.A && triples.C && !triples.S;
+      const baseMode = isDiag ? 'diag_AC' : ((!triples.S && triples.A && triples.B) ? 'edge_AB' : 'center_SA');
+      const labels = planeName !== 'E' ? { E: planeName } : {};
       return {
         type: 'solid_in_plane',
-        label: `Projiciranje (${solid.replace('_', ' ')}${nSides > 4 ? ` ${nSides}-strana` : ''}) u ravnini E`,
+        label: `Projiciranje (${solid.replace('_', ' ')}${nSides > 4 ? ` ${nSides}-strana` : ''}) u ravnini ${planeName}`,
         solid,
         nSides,
         baseMode,
         origin,
-        planeE: { ex: triples.E.x, ey: triples.E.y, ez: triples.E.z },
+        planeE: { ex: planeTriple.x, ey: planeTriple.y, ez: planeTriple.z },
         points: triples,
         v: v || null,
+        labels,
         rawText
       };
     }

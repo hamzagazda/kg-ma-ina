@@ -120,7 +120,11 @@ window.KGWizard = (function () {
     };
 
     if (op === 'in_plane') {
-      if (planeMode === 'three_points' || baseMode === 'edge_AB') {
+      if (baseMode === 'diag_AC') {
+        data.planeE = { ex: 'inf', ey: '40', ez: '70' };
+        data.points.A = { x: '15', y: '', z: '20' };
+        data.points.C = { x: '70', y: '', z: '50' };
+      } else if (planeMode === 'three_points' || baseMode === 'edge_AB') {
         data.planeE = { ex: '90', ey: '80', ez: '85' };
         if (baseMode === 'edge_AB') {
           data.points.A = { x: '20', y: '25', z: '' };
@@ -768,7 +772,10 @@ window.KGWizard = (function () {
       const n = meta.hasSides ? state.nSides : (state.solid === 'tetraedar' || state.solid === 'oktaedar' ? 3 : 4);
 
       if (state.op === 'in_plane') {
-        if (state.baseMode === 'edge_AB') {
+        if (state.baseMode === 'diag_AC') {
+          specs.push({ key: 'A', hint: '1. vrh dijagonale AC (prazno = iz E)' });
+          specs.push({ key: 'C', hint: 'Suprotni vrh dijagonale AC (prazno = iz E)' });
+        } else if (state.baseMode === 'edge_AB') {
           specs.push({ key: 'A', hint: '1. vrh brida (prazno = iz E)' });
           specs.push({ key: 'B', hint: '2. vrh brida (prazno = iz E)' });
         } else {
@@ -1008,12 +1015,14 @@ window.KGWizard = (function () {
         `);
       }
       if (state.op === 'in_plane') {
+        const canDiag = state.solid === 'kocka' || ((state.solid === 'piramida' || state.solid === 'prizma') && state.nSides === 4);
         subOpts.push(`
           <div class="wiz-sub-row">
             <span class="wiz-sub-lbl">Osnova:</span>
             <div class="wiz-seg">
-              <button type="button" class="wiz-seg-btn${state.baseMode === 'center_SA' ? ' active' : ''}" data-basemode="center_SA">Središte S + vrh A</button>
+              <button type="button" class="wiz-seg-btn${state.baseMode === 'center_SA' ? ' active' : ''}" data-basemode="center_SA">S + vrh A</button>
               <button type="button" class="wiz-seg-btn${state.baseMode === 'edge_AB' ? ' active' : ''}" data-basemode="edge_AB">Brid A–B</button>
+              ${canDiag ? `<button type="button" class="wiz-seg-btn${state.baseMode === 'diag_AC' ? ' active' : ''}" data-basemode="diag_AC">Dijag. A–C</button>` : ''}
             </div>
           </div>
         `);

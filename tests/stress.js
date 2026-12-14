@@ -24,6 +24,7 @@ const files = [
   'js/parser.js',
   'js/solvers/transformacija.js',
   'js/solvers/projiciranje.js',
+  'js/solvers/pdfTasks.js',
   'js/wizard.js'
 ];
 
@@ -49,6 +50,9 @@ const Wizard = ctx.KGWizard;
 const Presets = ctx.KGPresets;
 
 function runSolver(parsed) {
+  if (parsed.type === 'pdf_task') {
+    return ctx.KGSolverPDF.solve(parsed);
+  }
   if (
     parsed.type === 'double_transformation' ||
     parsed.type === 'single_transformation' ||
@@ -625,8 +629,9 @@ for (const xs2Neg of [false, true]) {
   }
 }
 
-// Text -> Wizard -> Solve round-trip for ALL 12 UNTZ presets!
+// Text -> Wizard -> Solve round-trip for ALL non-pdf UNTZ & standard presets!
 for (const p of Presets) {
+  if (p.parsed && p.parsed.type === 'pdf_task') continue;
   testCase(`Text→Wizard round-trip: ${p.id}`, () => {
     const parsedFromText = Parser.parse(p.text);
     const wiz = Wizard.create(null);
@@ -637,6 +642,24 @@ for (const p of Presets) {
     checkStepsValid(`roundtrip ${p.id}`, runSolver(rebuilt));
   });
 }
+
+// Check visual guide metadata (Compass/Ruler/Measure/Perp) on key tasks
+testCase('Vizuelni vodiči (šestar/lenjir/prenos mjere) prisutni na Kocki na p(M,N) i Transformaciji', () => {
+  const cubeP = Parser.parse(Presets.find(x => x.id === 'v5-2').text);
+  const cubeSol = runSolver(cubeP);
+  const hasMeasure = cubeSol.steps.some(s => s.guide && s.guide.measure);
+  const hasParallel = cubeSol.steps.some(s => s.guide && s.guide.parallel);
+  const hasPerp = cubeSol.steps.some(s => s.guide && s.guide.perp);
+  const hasObaranje = cubeSol.steps.some(s => s.phase && s.phase.includes('Obaranje'));
+  if (!hasMeasure || !hasParallel || !hasPerp || !hasObaranje) {
+    throw new Error(`Kocka v5-2 fali vodiče: measure=${hasMeasure}, parallel=${hasParallel}, perp=${hasPerp}, obaranje=${hasObaranje}`);
+  }
+  const tP = Parser.parse(Presets.find(x => x.id === 'v4-1').text);
+  const tSol = runSolver(tP);
+  if (!tSol.steps.some(s => s.guide && s.guide.measure && s.guide.measure.tool === 'compass')) {
+    throw new Error('Transformacija v4-1 nema šestar transfer vodič');
+  }
+});
 
 console.log(`\n========================================`);
 console.log(`KG ENGINE STRESS TEST: ${passed} PASSED, ${failed} FAILED (ukupno ${passed + failed})`);

@@ -3,22 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b0f17" />
+  <meta name="theme-color" content="#090b10" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>KG Engine — Konstruktivna geometrija (A3)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <!-- ==================== 1. GATE SCREEN ("Ko je otac?") ==================== -->
   <section id="gate-screen" class="screen screen-active" aria-label="Pristup">
     <div class="gate-card">
-      <div class="gate-mark" aria-hidden="true">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <div class="gate-brand-row">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 3L3 20h18L12 3z"/>
           <path d="M12 3v17"/>
           <path d="M7.5 11.5h9"/>
         </svg>
+        <span>KG Engine · A3</span>
       </div>
       <h1 class="gate-question">Ko je otac?</h1>
       <p class="gate-sub">UNTZ · Mašinski fakultet · A3 konstrukcije korak po korak</p>
@@ -162,8 +166,10 @@
 
           <div class="preset-tabs">
             <button type="button" class="ptab active" data-cat="all">Svi</button>
-            <button type="button" class="ptab" data-cat="transformacija">Oblast 4 · Transf./Rot.</button>
-            <button type="button" class="ptab" data-cat="projiciranje">Oblast 5 · Projiciranje</button>
+            <button type="button" class="ptab" data-cat="transformacija">Oblast 4</button>
+            <button type="button" class="ptab" data-cat="projiciranje">Oblast 5</button>
+            <button type="button" class="ptab" data-cat="zbirka_obla">Zbirka · Obla</button>
+            <button type="button" class="ptab" data-cat="zbirka_rogljasta">Zbirka · Rogljasta</button>
           </div>
 
           <div id="presets-list" class="presets-list"></div>
@@ -210,6 +216,10 @@
         <label class="toggle-chip" title="Prikaži A3 okvir i UNTZ zaglavlje">
           <input type="checkbox" id="chk-border" checked />
           <span>A3 okvir</span>
+        </label>
+        <label class="toggle-chip" title="Prikaži mali šestar, lenjir, trokut i strelice prenosa dužina na papiru">
+          <input type="checkbox" id="chk-tools" checked />
+          <span>Šestar / Lenjir</span>
         </label>
         <label class="toggle-chip" title="Priguši prethodne linije da istakneš trenutni potez">
           <input type="checkbox" id="chk-dim-prev" />
@@ -291,6 +301,7 @@
           </div>
 
           <h3 id="step-title" class="step-title">Spremno za crtanje</h3>
+          <div id="step-tool-pills" class="step-tool-pills hidden"></div>
 
           <!-- Collapsible details on mobile (always visible on desktop) -->
           <div id="step-details-body" class="step-details-body">
@@ -411,6 +422,10 @@
               <input type="checkbox" id="mchk-border" checked />
             </label>
             <label class="sheet-toggle-row">
+              <span>Grafički alati (šestar, lenjir, prenos mjere)</span>
+              <input type="checkbox" id="mchk-tools" checked />
+            </label>
+            <label class="sheet-toggle-row">
               <span>Istakni samo novi potez (priguši stare)</span>
               <input type="checkbox" id="mchk-dim-prev" />
             </label>
@@ -450,6 +465,7 @@
   <script src="js/parser.js"></script>
   <script src="js/solvers/transformacija.js"></script>
   <script src="js/solvers/projiciranje.js"></script>
+  <script src="js/solvers/pdfTasks.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/wizard.js"></script>
   <script src="js/app.js"></script>

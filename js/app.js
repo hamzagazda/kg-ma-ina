@@ -70,6 +70,7 @@
   // Desktop topbar controls
   const chkGrid = document.getElementById('chk-grid');
   const chkBorder = document.getElementById('chk-border');
+  const chkTools = document.getElementById('chk-tools');
   const chkDimPrev = document.getElementById('chk-dim-prev');
   const btnZoomIn = document.getElementById('btn-zoom-in');
   const btnZoomOut = document.getElementById('btn-zoom-out');
@@ -88,6 +89,7 @@
   const btnStepCounter = document.getElementById('btn-step-counter');
   const stepCounter = document.getElementById('step-counter');
   const stepTitle = document.getElementById('step-title');
+  const stepToolPills = document.getElementById('step-tool-pills');
   const stepDesc = document.getElementById('step-desc');
   const stepMetrics = document.getElementById('step-metrics');
 
@@ -125,6 +127,7 @@
   const sheetNotices = document.getElementById('sheet-notices');
   const mchkGrid = document.getElementById('mchk-grid');
   const mchkBorder = document.getElementById('mchk-border');
+  const mchkTools = document.getElementById('mchk-tools');
   const mchkDimPrev = document.getElementById('mchk-dim-prev');
   const mbtnZoomOut = document.getElementById('mbtn-zoom-out');
   const mbtnZoomIn = document.getElementById('mbtn-zoom-in');
@@ -366,8 +369,13 @@
     filtered.forEach(p => {
       const card = document.createElement('div');
       card.className = 'preset-card';
-      const catLabel = p.category === 'transformacija' ? 'Oblast 4' : 'Oblast 5';
-      const catClass = p.category === 'transformacija' ? 'cat-4' : 'cat-5';
+      const catMeta = {
+        transformacija: ['Oblast 4', 'cat-4'],
+        projiciranje: ['Oblast 5', 'cat-5'],
+        zbirka_obla: ['Obla · PDF', 'cat-obla'],
+        zbirka_rogljasta: ['Rogljasta · PDF', 'cat-rog']
+      };
+      const [catLabel, catClass] = catMeta[p.category] || ['Zadatak', 'cat-5'];
 
       card.innerHTML = `
         <button type="button" class="preset-card-body">
@@ -400,6 +408,14 @@
       card.querySelector('.preset-card-body').addEventListener('click', loadPreset);
       card.querySelector('.preset-act-load').addEventListener('click', loadPreset);
       card.querySelector('.preset-act-run').addEventListener('click', () => {
+        if (p.parsed) {
+          taskTextarea.value = p.text;
+          appState.slotTexts[appState.activeSlot] = p.text;
+          updateSlotDots();
+          launchSolution(JSON.parse(JSON.stringify(p.parsed)), false);
+          haptic(10);
+          return;
+        }
         loadPreset();
         triggerSolve();
       });
@@ -503,6 +519,9 @@
 
   // ==================== 3. SOLVE ROUTER ====================
   function runSolver(parsed) {
+    if (parsed.type === 'pdf_task' && window.KGSolverPDF) {
+      return window.KGSolverPDF.solve(parsed);
+    }
     if (
       parsed.type === 'double_transformation' ||
       parsed.type === 'single_transformation' ||
@@ -754,6 +773,7 @@
       stepTitle.textContent = 'Prazan A3 papir (420 × 297 mm)';
       stepDesc.textContent = 'Tapni "Dalje" ili 2× tapni desnu ivicu papira za prvi potez.';
       stepMetrics.innerHTML = '';
+      if (stepToolPills) { stepToolPills.innerHTML = ''; stepToolPills.classList.add('hidden'); }
     } else {
       const s = appState.solution.steps[clamped - 1];
       stepPhase.textContent = s.phase;
@@ -765,6 +785,28 @@
           <span class="metric-val">${escHtml(m.val)}</span>
         </div>
       `).join('');
+
+      if (stepToolPills) {
+        const pills = [];
+        const g = s.guide || {};
+        if (s.prim && (s.prim.type === 'arc' || s.prim.type === 'circle')) {
+          pills.push(`<span class="tpill tpill-compass">Šestar · r = ${G.fmt(s.prim.r)} mm</span>`);
+        }
+        if (g.measure) {
+          pills.push(`<span class="tpill tpill-measure">${escHtml(g.measure.label || 'Prenesi mjeru')}</span>`);
+        }
+        if (g.parallel) {
+          pills.push(`<span class="tpill tpill-ref">${escHtml(g.parallel.label || '∥ Referenca')}</span>`);
+        }
+        if (g.perp) {
+          pills.push(`<span class="tpill tpill-ref">Trokut 90° · ${escHtml(g.perp.label || '⊥')}</span>`);
+        }
+        if (!pills.length && g.tool === 'ruler') {
+          pills.push(`<span class="tpill tpill-ruler">Lenjir</span>`);
+        }
+        stepToolPills.innerHTML = pills.join('');
+        stepToolPills.classList.toggle('hidden', !pills.length);
+      }
     }
 
     // Button disabled states
@@ -987,13 +1029,20 @@
     if (mchkDimPrev) mchkDimPrev.checked = val;
     renderer.setOptions({ dimPrev: val });
   }
+  function setToolsOption(val) {
+    if (chkTools) chkTools.checked = val;
+    if (mchkTools) mchkTools.checked = val;
+    renderer.setOptions({ showTools: val });
+  }
 
   btnBackInput.addEventListener('click', () => showScreen('input'));
   chkGrid.addEventListener('change', () => setGridOption(chkGrid.checked));
   chkBorder.addEventListener('change', () => setBorderOption(chkBorder.checked));
+  if (chkTools) chkTools.addEventListener('change', () => setToolsOption(chkTools.checked));
   chkDimPrev.addEventListener('change', () => setDimPrevOption(chkDimPrev.checked));
   if (mchkGrid) mchkGrid.addEventListener('change', () => setGridOption(mchkGrid.checked));
   if (mchkBorder) mchkBorder.addEventListener('change', () => setBorderOption(mchkBorder.checked));
+  if (mchkTools) mchkTools.addEventListener('change', () => setToolsOption(mchkTools.checked));
   if (mchkDimPrev) mchkDimPrev.addEventListener('change', () => setDimPrevOption(mchkDimPrev.checked));
 
   btnZoomIn.addEventListener('click', () => renderer.zoomBy(0.8));
