@@ -112,29 +112,38 @@ window.KGGeom = (function () {
   }
 
   // Solve missing coordinate of point P on plane E(ex, ey, ez): x/ex + y/ey + z/ez = 1
-  // Supports Infinity (null or Infinity) for parallel traces!
+  // Supports Infinity for parallel traces. Validates non-degenerate plane.
   function solvePointOnPlane(E, pt) {
-    const invX = (E.ex && isFinite(E.ex)) ? 1 / E.ex : 0;
-    const invY = (E.ey && isFinite(E.ey)) ? 1 / E.ey : 0;
-    const invZ = (E.ez && isFinite(E.ez)) ? 1 / E.ez : 0;
+    const invX = (E.ex !== null && E.ex !== undefined && isFinite(E.ex) && Math.abs(E.ex) > EPS) ? 1 / E.ex : 0;
+    const invY = (E.ey !== null && E.ey !== undefined && isFinite(E.ey) && Math.abs(E.ey) > EPS) ? 1 / E.ey : 0;
+    const invZ = (E.ez !== null && E.ez !== undefined && isFinite(E.ez) && Math.abs(E.ez) > EPS) ? 1 / E.ez : 0;
+    if (Math.abs(invX) < EPS && Math.abs(invY) < EPS && Math.abs(invZ) < EPS) {
+      throw new Error('Ravnina E nema nijedan konačan odsječak (sva tri su ∞ ili 0).');
+    }
     let { x, y, z } = pt;
-    if (x === null || x === undefined) {
-      x = Math.abs(invX) > EPS ? (1 - y * invY - z * invZ) / invX : 0;
-    } else if (y === null || y === undefined) {
-      y = Math.abs(invY) > EPS ? (1 - x * invX - z * invZ) / invY : 0;
-    } else if (z === null || z === undefined) {
-      z = Math.abs(invZ) > EPS ? (1 - x * invX - y * invY) / invZ : 0;
+    const missX = x === null || x === undefined || isNaN(x);
+    const missY = y === null || y === undefined || isNaN(y);
+    const missZ = z === null || z === undefined || isNaN(z);
+    if (missX) {
+      if (Math.abs(invX) < EPS) throw new Error('Ravnina E je paralelna sa x-osom (Ex = ∞), pa se x ne može izračunati iz E — zadaj x.');
+      x = (1 - y * invY - z * invZ) / invX;
+    } else if (missY) {
+      if (Math.abs(invY) < EPS) throw new Error('Ravnina E je paralelna sa y-osom (Ey = ∞), pa se y ne može izračunati iz E — zadaj y.');
+      y = (1 - x * invX - z * invZ) / invY;
+    } else if (missZ) {
+      if (Math.abs(invZ) < EPS) throw new Error('Ravnina E je paralelna sa z-osom (Ez = ∞), pa se z ne može izračunati iz E — zadaj z.');
+      z = (1 - x * invX - y * invY) / invZ;
     }
     return { x, y, z };
   }
 
   // Unit normal to plane E(ex, ey, ez) oriented with nz >= 0 (pointing upward into 1st octant)
   function planeNormal(E) {
-    const invX = (E.ex && isFinite(E.ex)) ? 1 / E.ex : 0;
-    const invY = (E.ey && isFinite(E.ey)) ? 1 / E.ey : 0;
-    const invZ = (E.ez && isFinite(E.ez)) ? 1 / E.ez : 0;
+    const invX = (E.ex !== null && E.ex !== undefined && isFinite(E.ex) && Math.abs(E.ex) > EPS) ? 1 / E.ex : 0;
+    const invY = (E.ey !== null && E.ey !== undefined && isFinite(E.ey) && Math.abs(E.ey) > EPS) ? 1 / E.ey : 0;
+    const invZ = (E.ez !== null && E.ez !== undefined && isFinite(E.ez) && Math.abs(E.ez) > EPS) ? 1 / E.ez : 0;
     let n = norm3({ x: invX, y: invY, z: invZ });
-    if (n.z < -EPS) n = scale3(n, -1);
+    if (n.z < -EPS || (Math.abs(n.z) <= EPS && n.y < -EPS)) n = scale3(n, -1);
     return n;
   }
 

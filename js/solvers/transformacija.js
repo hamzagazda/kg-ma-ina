@@ -38,14 +38,23 @@ window.KGSolverTransformacija = (function () {
     });
   }
 
+  // Helper: custom point label from Wizard (falls back to default key)
+  function lbl(parsed, key) {
+    return (parsed.labels && parsed.labels[key] && String(parsed.labels[key]).trim()) || key;
+  }
+
   // ========================================================================
-  // SOLVER 1: DVIJE TRANSFORMACIJE (R ⊥ F, Q ⊥ R) — Zadatak 4.1, 4.3, 4.4
+  // SOLVER 1: JEDNA ILI DVIJE TRANSFORMACIJE (R ⊥ F, Q ⊥ R)
   // ========================================================================
   function solveDoubleTransformation(parsed) {
     const monge = G.makeMonge(parsed.origin.ox, parsed.origin.oy);
     const sb = SB.create(monge);
     const solid = buildSolid3D(parsed);
     const { names, verts, faces } = solid;
+    const isSingle = parsed.type === 'single_transformation';
+    const lM = lbl(parsed, 'M');
+    const lN = lbl(parsed, 'N');
+    const lP = lbl(parsed, 'P');
 
     // 1. Ose
     sb.addMongeAxes(135, 110, 125, 115);
@@ -66,65 +75,67 @@ window.KGSolverTransformacija = (function () {
 
     // 3. Određivanje ose transformacije 2x3 (R ⊥ F)
     const M = parsed.points.M;
-    const N = parsed.points.N;
+    const N = parsed.points.N || null;
     const P = parsed.points.P || null;
 
-    sb.addMongePoint('Ravan transformacije R⊥F', 'M', M, true);
-    sb.addMongePoint('Ravan transformacije R⊥F', 'N', N, true);
+    sb.addMongePoint('Ravan transformacije R⊥F', lM, M, true);
+    if (N && (!isSingle || parsed.mode === 'planes_MN')) {
+      sb.addMongePoint('Ravan transformacije R⊥F', lN, N, true);
+    }
 
     let axis23A, axis23B, sDirH, sDirF;
 
-    if (parsed.mode === 'planes_MNP' && P) {
-      // Axis 2x3 passes through M'' and N''
+    if ((parsed.mode === 'planes_MNP' && P) || (isSingle && parsed.mode === 'planes_MN' && N)) {
       const Mf = monge.F(M);
       const Nf = monge.F(N);
+      if (G.dist2(Mf, Nf) < 1e-3) {
+        throw new Error(`Druge projekcije ${lM}'' i ${lN}'' se poklapaju — osa 2×3 nije definisana.`);
+      }
       const ext = G.extendSeg2(Mf, Nf, 25, 25);
       axis23A = ext[0];
       axis23B = ext[1];
       sb.addLine(
         'Ravan transformacije R⊥F',
-        "Povuci osu 2×3 kroz M'' i N''",
-        `Spoji tačke M'' i N'' i produži — to je osa prve transformacije 2×3 (ravan R ⊥ F).`,
+        `Povuci osu 2×3 kroz ${lM}'' i ${lN}''`,
+        `Spoji tačke ${lM}'' i ${lN}'' i produži — to je osa prve transformacije 2×3 (ravan R ⊥ F).`,
         axis23A, axis23B, 'axis', '2×3'
       );
     } else {
-      // Direction s given by angles xs'' and -xs'
       const ang2 = G.deg2rad(parsed.xs2);
-      const ang1 = G.deg2rad(parsed.xs1);
-      // In F-plane (y down): +x right, +z up => xs'' = +60° goes up-right: (cos, -sin)
       sDirF = parsed.xs2Neg
         ? { x: -Math.cos(ang2), y: -Math.sin(ang2) }
         : { x: Math.cos(ang2), y: -Math.sin(ang2) };
-      // In H-plane (y down): -xs' = 60° goes down-left: (-cos, +sin)
-      sDirH = parsed.xs1Neg
-        ? { x: -Math.cos(ang1), y: Math.sin(ang1) }
-        : { x: Math.cos(ang1), y: Math.sin(ang1) };
 
       const Mf = monge.F(M);
       const s2End = G.add2(Mf, G.scale2(sDirF, 35));
       sb.addLine(
         'Pravac pogleda s',
         `Nacrtaj pravac s'' pod uglom ${parsed.xs2}° prema +x`,
-        `Kroz M'' povuci pravac s'' pod uglom ${parsed.xs2}° iznad +x ose.`,
+        `Kroz ${lM}'' povuci pravac s'' pod uglom ${parsed.xs2}° iznad +x ose.`,
         Mf, s2End, 'trace', "s''"
       );
 
-      const OrigH = monge.X(0);
-      const s1End = G.add2(OrigH, G.scale2(sDirH, 40));
-      sb.addLine(
-        'Pravac pogleda s',
-        `Nacrtaj pravac s' pod uglom ${parsed.xs1}° prema -x`,
-        `Kroz O povuci pravac s' pod uglom ${parsed.xs1}° ispod -x ose.`,
-        OrigH, s1End, 'trace', "s'"
-      );
+      if (!isSingle) {
+        const ang1 = G.deg2rad(parsed.xs1);
+        sDirH = parsed.xs1Neg
+          ? { x: -Math.cos(ang1), y: Math.sin(ang1) }
+          : { x: Math.cos(ang1), y: Math.sin(ang1) };
+        const OrigH = monge.X(0);
+        const s1End = G.add2(OrigH, G.scale2(sDirH, 40));
+        sb.addLine(
+          'Pravac pogleda s',
+          `Nacrtaj pravac s' pod uglom ${parsed.xs1}° prema -x`,
+          `Kroz O povuci pravac s' pod uglom ${parsed.xs1}° ispod -x ose.`,
+          OrigH, s1End, 'trace', "s'"
+        );
+      }
 
-      // Axis 2x3 passes through M'' parallel to s''
       axis23A = G.sub2(Mf, G.scale2(sDirF, 18));
       axis23B = G.add2(Mf, G.scale2(sDirF, 115));
       sb.addLine(
         'Ravan transformacije R⊥F',
-        "Povuci osu 2×3 kroz M'' paralelno sa s''",
-        `Kroz tačku M'' povuci osu prve transformacije 2×3 paralelno sa s'' (ravan R ⊥ F).`,
+        `Povuci osu 2×3 kroz ${lM}'' paralelno sa s''`,
+        `Kroz tačku ${lM}'' povuci osu prve transformacije 2×3 paralelno sa s'' (ravan R ⊥ F).`,
         axis23A, axis23B, 'axis', '2×3'
       );
     }
@@ -132,7 +143,6 @@ window.KGSolverTransformacija = (function () {
     // Determine normal direction from 2nd projection across 2x3 into 3rd projection
     const u23 = G.norm2(G.sub2(axis23B, axis23A));
     let n23 = G.perp2(u23);
-    // Point n23 AWAY from centroid of F-projection (so 3rd projection lies on the free side of 2x3)
     const centF = ptsF.reduce((acc, p) => G.add2(acc, p), G.p2(0, 0));
     centF.x /= ptsF.length; centF.y /= ptsF.length;
     const footCentF = G.footOnLine2(centF, axis23A, axis23B);
@@ -140,12 +150,12 @@ window.KGSolverTransformacija = (function () {
       n23 = G.scale2(n23, -1);
     }
 
-    // 4. Treća projekcija (R): okomice iz 2. projekcije na 2×3 + prenos y-koordinata iz 1. projekcije
+    // 4. Treća projekcija (R)
     const pts3 = [];
     verts.forEach((v, i) => {
       const pF = ptsF[i];
       const foot = G.footOnLine2(pF, axis23A, axis23B);
-      const yDist = v.y; // distance from x-axis in 1st projection
+      const yDist = v.y;
       const p3 = G.add2(foot, G.scale2(n23, yDist));
       pts3.push(p3);
 
@@ -163,87 +173,97 @@ window.KGSolverTransformacija = (function () {
       );
     });
 
-    // Visibility in 3rd projection:
-    // n23 is in F-plane (SVG x right, y down -> 3D x = n23.x, z = -n23.y, y = 0)
-    // Viewing direction points from object toward 2x3 -> opposite of n23 in 3D!
     const viewDir3 = { x: -n23.x, y: 0, z: n23.y };
     const edges3 = G.computeEdgeVisibility(verts, faces, viewDir3);
     emitPolyhedronEdges(sb, '3. projekcija (R)', pts3, names, "'''", edges3);
 
+    if (isSingle) {
+      return {
+        title: `${solid.title} — Jedna transformacija`,
+        notes: solid.notes,
+        monge,
+        steps: sb.steps
+      };
+    }
+
     // 5. Određivanje ose 3×4 (Q ⊥ R)
     let axis34A, axis34B;
     if (parsed.mode === 'planes_MNP' && P) {
-      sb.addMongePoint('Ravan transformacije Q⊥R', 'P', P, true);
+      sb.addMongePoint('Ravan transformacije Q⊥R', lP, P, true);
       const footN = G.footOnLine2(monge.F(N), axis23A, axis23B);
       const N3 = G.add2(footN, G.scale2(n23, N.y));
-      sb.addLine('Ravan transformacije Q⊥R', "Prenesi tačku N u 3. projekciju (N''')", `Povuci okomicu iz N'' na 2×3 i nanesi y(N) = ${G.fmt(N.y)} mm.`, monge.F(N), N3, 'construction');
-      sb.addPoint('Ravan transformacije Q⊥R', "Označi N'''", `Treća projekcija tačke N.`, N3, "N'''");
+      sb.addLine('Ravan transformacije Q⊥R', `Prenesi tačku ${lN} u 3. projekciju (${lN}''')`, `Povuci okomicu iz ${lN}'' na 2×3 i nanesi y(${lN}) = ${G.fmt(N.y)} mm.`, monge.F(N), N3, 'construction');
+      sb.addPoint('Ravan transformacije Q⊥R', `Označi ${lN}'''`, `Treća projekcija tačke ${lN}.`, N3, `${lN}'''`);
 
       const footP = G.footOnLine2(monge.F(P), axis23A, axis23B);
       const P3 = G.add2(footP, G.scale2(n23, P.y));
-      sb.addLine('Ravan transformacije Q⊥R', "Prenesi tačku P u 3. projekciju (P''')", `Povuci okomicu iz P'' na 2×3 i nanesi y(P) = ${G.fmt(P.y)} mm.`, monge.F(P), P3, 'construction');
-      sb.addPoint('Ravan transformacije Q⊥R', "Označi P'''", `Treća projekcija tačke P.`, P3, "P'''");
+      sb.addLine('Ravan transformacije Q⊥R', `Prenesi tačku ${lP} u 3. projekciju (${lP}''')`, `Povuci okomicu iz ${lP}'' na 2×3 i nanesi y(${lP}) = ${G.fmt(P.y)} mm.`, monge.F(P), P3, 'construction');
+      sb.addPoint('Ravan transformacije Q⊥R', `Označi ${lP}'''`, `Treća projekcija tačke ${lP}.`, P3, `${lP}'''`);
 
+      if (G.dist2(N3, P3) < 1e-3) {
+        throw new Error(`Treće projekcije ${lN}''' i ${lP}''' se poklapaju — osa 3×4 nije definisana.`);
+      }
       const ext34 = G.extendSeg2(N3, P3, 25, 35);
       axis34A = ext34[0];
       axis34B = ext34[1];
       sb.addLine(
         'Ravan transformacije Q⊥R',
-        "Povuci osu 3×4 kroz N''' i P'''",
-        `Spoji tačke N''' i P''' — to je osa druge transformacije 3×4 (ravan Q ⊥ R).`,
+        `Povuci osu 3×4 kroz ${lN}''' i ${lP}'''`,
+        `Spoji tačke ${lN}''' i ${lP}''' — to je osa druge transformacije 3×4 (ravan Q ⊥ R).`,
         axis34A, axis34B, 'axis', '3×4'
       );
     } else {
-      // Transfer direction s into 3rd projection using two points on s:
-      // Point S1 on s at x = M.x: S1'' = M'', S1' on s' at x = M.x
-      // Point S2 on s at x = 0 (O): S2' = O (y=0), S2'' on s'' at x = 0
       const Mf = monge.F(M);
-      // Find y of s' at x = M.x (line s' passes through O with direction sDirH)
-      const tM = Math.abs(sDirH.x) > G.EPS ? (M.x / sDirH.x) : 0;
+      const tM = Math.abs(sDirH.x) > 1e-4 ? (M.x / sDirH.x) : 0;
       const yS_at_M = tM * sDirH.y;
       const M3 = G.add2(G.footOnLine2(Mf, axis23A, axis23B), G.scale2(n23, yS_at_M));
 
-      // Second point on s at x = 0: y = 0, z from s''
-      const t0 = Math.abs(sDirF.x) > G.EPS ? (-M.x / sDirF.x) : 0;
-      const S0f = G.add2(Mf, G.scale2(sDirF, t0));
-      const S03 = G.footOnLine2(S0f, axis23A, axis23B); // y = 0 -> lies right on 2x3!
+      // Second point on s shifted along sDirF by 40mm (works even when M.x = 0 or sDirF.x = 0!)
+      let S03;
+      if (Math.abs(M.x) > 1 && Math.abs(sDirF.x) > 1e-4) {
+        const t0 = -M.x / sDirF.x;
+        const S0f = G.add2(Mf, G.scale2(sDirF, t0));
+        S03 = G.footOnLine2(S0f, axis23A, axis23B);
+      } else {
+        const S1f = G.add2(Mf, G.scale2(sDirF, 40));
+        const dx1 = S1f.x - monge.x0;
+        const y1 = Math.abs(sDirH.x) > 1e-4 ? (dx1 / sDirH.x) * sDirH.y : 40 * sDirH.y;
+        S03 = G.add2(G.footOnLine2(S1f, axis23A, axis23B), G.scale2(n23, y1));
+      }
 
       sb.addLine(
         'Ravan transformacije Q⊥R',
-        "Prenesi tačku M sa pravca s u 3. projekciju",
-        `Iz M'' povuci okomicu na 2×3 i nanesi udaljenost do s' (${G.fmt(Math.abs(yS_at_M))} mm) -> dobijaš M'''.`,
+        `Prenesi tačku ${lM} sa pravca s u 3. projekciju`,
+        `Iz ${lM}'' povuci okomicu na 2×3 i nanesi udaljenost do s' (${G.fmt(Math.abs(yS_at_M))} mm) -> dobijaš ${lM}'''.`,
         Mf, M3, 'construction'
       );
-      sb.addPoint('Ravan transformacije Q⊥R', "Označi M'''", `Treća projekcija tačke M pravca s.`, M3, "M'''");
+      sb.addPoint('Ravan transformacije Q⊥R', `Označi ${lM}'''`, `Treća projekcija tačke ${lM} pravca s.`, M3, `${lM}'''`);
 
-      // Also transfer N into 3rd projection
       const Nf = monge.F(N);
       const N3 = G.add2(G.footOnLine2(Nf, axis23A, axis23B), G.scale2(n23, N.y));
       sb.addLine(
         'Ravan transformacije Q⊥R',
-        "Prenesi tačku N u 3. projekciju (N''')",
-        `Iz N'' povuci okomicu na 2×3 i nanesi y(N) = ${G.fmt(N.y)} mm -> dobijaš N'''.`,
+        `Prenesi tačku ${lN} u 3. projekciju (${lN}''')`,
+        `Iz ${lN}'' povuci okomicu na 2×3 i nanesi y(${lN}) = ${G.fmt(N.y)} mm -> dobijaš ${lN}'''.`,
         Nf, N3, 'construction'
       );
-      sb.addPoint('Ravan transformacije Q⊥R', "Označi N'''", `Treća projekcija tačke N kroz koju prolazi osa 3×4.`, N3, "N'''");
+      sb.addPoint('Ravan transformacije Q⊥R', `Označi ${lN}'''`, `Treća projekcija tačke ${lN} kroz koju prolazi osa 3×4.`, N3, `${lN}'''`);
 
-      // Line s''' connects M''' and S03
       sb.addLine(
         'Ravan transformacije Q⊥R',
-        "Spoji M''' sa presjekom na 2×3 -> pravac s'''",
+        `Spoji ${lM}''' sa presjekom na 2×3 -> pravac s'''`,
         `Pravac s''' predstavlja pravu veličinu i pravac pogleda u 3. projekciji.`,
         M3, S03, 'trace', "s'''"
       );
 
-      // Axis 3x4 through N''' perpendicular to s'''
       const s3Dir = G.norm2(G.sub2(S03, M3));
       const ax34Dir = G.perp2(s3Dir);
       axis34A = G.sub2(N3, G.scale2(ax34Dir, 25));
       axis34B = G.add2(N3, G.scale2(ax34Dir, 95));
       sb.addLine(
         'Ravan transformacije Q⊥R',
-        "Povuci osu 3×4 kroz N''' okomito na s'''",
-        `Kroz N''' povuci osu druge transformacije 3×4 okomito na pravac pogleda s''' (ravan Q ⊥ R).`,
+        `Povuci osu 3×4 kroz ${lN}''' okomito na s'''`,
+        `Kroz ${lN}''' povuci osu druge transformacije 3×4 okomito na pravac pogleda s''' (ravan Q ⊥ R).`,
         axis34A, axis34B, 'axis', '3×4'
       );
     }
@@ -319,6 +339,8 @@ window.KGSolverTransformacija = (function () {
 
     const M = parsed.points.M;
     const N = parsed.points.N;
+    const lM = lbl(parsed, 'M');
+    const lN = lbl(parsed, 'N');
     const axisAngleDeg = parsed.axisAngle;
     const rotAngleDeg = parsed.rotAngle;
 
@@ -340,8 +362,8 @@ window.KGSolverTransformacija = (function () {
     emitPolyhedronEdges(sb, '2. projekcija (F)', ptsF, names, "''", edgesF);
 
     // 3. Tačke M i N, te frontala f
-    sb.addMongePoint('Osa rotacije (frontala f)', 'M', M, true);
-    sb.addMongePoint('Ravan transformacije', 'N', N, true);
+    sb.addMongePoint('Osa rotacije (frontala f)', lM, M, true);
+    sb.addMongePoint('Ravan transformacije', lN, N, true);
 
     const Mh = monge.H(M);
     const Mf = monge.F(M);
@@ -552,6 +574,8 @@ window.KGSolverTransformacija = (function () {
 
     const M = parsed.points.M;
     const N = parsed.points.N;
+    const lM = lbl(parsed, 'M');
+    const lN = lbl(parsed, 'N');
     const axisAngleDeg = parsed.axisAngle;
     const rotAngleDeg = parsed.rotAngle;
 
@@ -564,8 +588,8 @@ window.KGSolverTransformacija = (function () {
     emitPolyhedronEdges(sb, '1. projekcija (H)', ptsH, names, "'", G.computeEdgeVisibility(verts, faces, { x: 0, y: 0, z: 1 }));
     emitPolyhedronEdges(sb, '2. projekcija (F)', ptsF, names, "''", G.computeEdgeVisibility(verts, faces, { x: 0, y: 1, z: 0 }));
 
-    sb.addMongePoint('Osa rotacije (horizontala h)', 'M', M, true);
-    sb.addMongePoint('Ravan transformacije', 'N', N, true);
+    sb.addMongePoint('Osa rotacije (horizontala h)', lM, M, true);
+    sb.addMongePoint('Ravan transformacije', lN, N, true);
 
     const Mh = monge.H(M);
     const Mf = monge.F(M);

@@ -25,7 +25,11 @@ window.KGSolids = (function () {
 
   // Jedinična normala ravnine kroz tri tačke, orijentisana "naviše" (+z; ako je z=0 onda +y)
   function baseNormal(P0, P1, P2) {
-    let n = G.norm3(G.cross3(G.sub3(P1, P0), G.sub3(P2, P1)));
+    const cr = G.cross3(G.sub3(P1, P0), G.sub3(P2, P1));
+    if (G.len3(cr) < 1e-4) {
+      throw new Error('Tačke osnove su kolinearne ili se poklapaju — ne definišu ravninu osnove.');
+    }
+    let n = G.norm3(cr);
     if (n.z < -1e-9 || (Math.abs(n.z) <= 1e-9 && n.y < -1e-9)) n = G.scale3(n, -1);
     return n;
   }
@@ -175,9 +179,12 @@ window.KGSolids = (function () {
   function equilateralFromAB(A, B) {
     const ab = G.sub3(B, A);
     const a = G.len3(ab);
+    if (a < 1e-4) throw new Error('Tačke A i B se poklapaju — dužina brida mora biti > 0.');
     const u = G.norm3(ab);
-    const v1 = { x: -u.y, y: u.x, z: 0 };
-    const v2 = { x: u.y, y: -u.x, z: 0 };
+    let perp = { x: -u.y, y: u.x, z: 0 };
+    if (G.len3(perp) < 1e-5) perp = { x: 1, y: 0, z: 0 };
+    const v1 = G.norm3(perp);
+    const v2 = G.scale3(v1, -1);
     const mid = G.scale3(G.add3(A, B), 0.5);
     const h = a * Math.sqrt(3) / 2;
     const c1 = G.add3(mid, G.scale3(v1, h));
@@ -254,6 +261,11 @@ window.KGSolids = (function () {
     else if (kind === 'piramida') res = pyramid(pts, sidesFor(kind, parsed), parsed.v, notes);
     else if (kind === 'prizma') res = prism(pts, sidesFor(kind, parsed), parsed.v, notes);
     else res = cube(pts, notes);
+
+    // Apply custom vertex labels if user renamed points in Wizard
+    if (parsed.labels) {
+      res.names = res.names.map(nm => (parsed.labels[nm] && String(parsed.labels[nm]).trim()) || nm);
+    }
     res.notes = notes;
     res.kind = kind;
     return res;

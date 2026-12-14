@@ -24,6 +24,8 @@
   // Input DOM
   const taskPromptHeading = document.getElementById('task-prompt-heading');
   const inputGrid = document.querySelector('.input-grid');
+  const inputMain = document.querySelector('.input-main');
+  const wizardHost = document.getElementById('wizard-host');
   const taskTextarea = document.getElementById('task-textarea');
   const parsePreview = document.getElementById('parse-preview');
   const inputHelper = document.getElementById('input-helper');
@@ -281,6 +283,14 @@
   function setMobileInputView(view) {
     appState.mobileInputView = view;
     if (inputGrid) inputGrid.dataset.activeMview = view;
+    if (inputMain && (view === 'wizard' || view === 'editor')) {
+      inputMain.dataset.editorMode = view;
+      document.querySelectorAll('.dmode-tab').forEach(b => {
+        const active = b.dataset.dmode === view;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+    }
     document.querySelectorAll('.mview-tab').forEach(btn => {
       const active = btn.dataset.mview === view;
       btn.classList.toggle('active', active);
@@ -290,6 +300,10 @@
 
   document.querySelectorAll('.mview-tab').forEach(btn => {
     btn.addEventListener('click', () => setMobileInputView(btn.dataset.mview));
+  });
+
+  document.querySelectorAll('.dmode-tab').forEach(btn => {
+    btn.addEventListener('click', () => setMobileInputView(btn.dataset.dmode));
   });
 
   if (btnOpenPresetsMobile) {
@@ -488,26 +502,63 @@
 
   // ==================== 3. SOLVE ROUTER ====================
   function runSolver(parsed) {
-    if (parsed.type === 'double_transformation' || parsed.type === 'rotation_frontala' || parsed.type === 'rotation_horizontala') {
+    if (
+      parsed.type === 'double_transformation' ||
+      parsed.type === 'single_transformation' ||
+      parsed.type === 'rotation_frontala' ||
+      parsed.type === 'rotation_horizontala'
+    ) {
       return window.KGSolverTransformacija.solve(parsed);
     }
     if (
       parsed.type === 'solid_in_plane' ||
       parsed.type === 'cube_edge_line' ||
+      parsed.type === 'solid_edge_line' ||
       parsed.type === 'pyramid_axis_sv' ||
       parsed.type === 'tetrahedron_edge_line' ||
       parsed.type === 'cone_cylinder_plane'
     ) {
       return window.KGSolverProjiciranje.solve(parsed);
     }
-    throw new Error('Nisam prepoznao tip zadatka. Provjeri da li tekst sadrži tip tijela (kocka/heksaedar, piramida, tetraedar, prizma, oktaedar, valjak, konus) i koordinate, ili izaberi jedan od UNTZ rokova.');
+    throw new Error('Nisam prepoznao tip zadatka. Provjeri podatke ili koristi "Brzi unos".');
   }
 
-  function renderNotices(list) {
+  function autoCenterOrigin() {
+    if (!appState.parsed || !appState.solution) return;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    appState.solution.steps.forEach(st => {
+      const p = st.prim;
+      if (!p) return;
+      [['x1', 'y1'], ['x2', 'y2'], ['x', 'y'], ['cx', 'cy']].forEach(([a, b]) => {
+        if (p[a] !== undefined && isFinite(p[a]) && isFinite(p[b])) {
+          if (p[a] < minX) minX = p[a];
+          if (p[b] < minY) minY = p[b];
+          if (p[a] > maxX) maxX = p[a];
+          if (p[b] > maxY) maxY = p[b];
+        }
+      });
+    });
+    if (!isFinite(minX)) return;
+    // Target center of usable A3 inside ISO border (20..415 x 5..292)
+    const targetCx = (20 + 415) / 2;
+    const targetCy = (5 + 292) / 2;
+    const curCx = (minX + maxX) / 2;
+    const curCy = (minY + maxY) / 2;
+    const dx = Math.round(targetCx - curCx);
+    const dySvg = Math.round(targetCy - curCy);
+    const updated = JSON.parse(JSON.stringify(appState.parsed));
+    updated.origin.ox = Math.round(updated.origin.ox + dx);
+    updated.origin.oy = Math.round(updated.origin.oy - dySvg);
+    launchSolution(updated, true);
+    closeSheets();
+    haptic(12);
+  }
+
+  function renderNotices(list, canAutoFit) {
     const deduped = list.filter((n, i) => list.findIndex(m => m.text === n.text) === i);
     const html = deduped
       .map(n => `<div class="pmsg ${n.level}">${n.level === 'warn' ? '⚠' : 'ℹ'} ${escHtml(n.text)}</div>`)
-      .join('');
+      .join('') + (canAutoFit ? `<button type="button" class="btn-autofit">Auto-centriraj crtež na A3</button>` : '');
 
     solveNotes.innerHTML = html;
     solveNotes.classList.toggle('hidden', !deduped.length);
@@ -516,6 +567,10 @@
       sheetNotices.innerHTML = html;
       sheetNotices.classList.toggle('hidden', !deduped.length);
     }
+
+    document.querySelectorAll('.btn-autofit').forEach(btn => {
+      btn.addEventListener('click', autoCenterOrigin);
+    });
 
     if (btnNoticesPill && noticesPillCount) {
       const warnCount = deduped.filter(n => n.level === 'warn').length;
@@ -613,9 +668,9 @@
     (sol.notes || []).filter(n => n.level === 'warn').forEach(n => notices.push(n));
     (parsed.notes || []).forEach(t => notices.push({ level: 'info', text: t }));
     if (outside) {
-      notices.push({ level: 'warn', text: `${outside} elemenata crteža izlazi izvan A3 formata — pomjeri ishodište O u Parametrima.` });
+      notices.push({ level: 'warn', text: `${outside} elemenata crteža izlazi izvan A3 formata — pomjeri ishodište O ili klikni Auto-centriraj.` });
     }
-    renderNotices(notices);
+    renderNotices(notices, outside > 0);
 
     studioTitle.textContent = sol.title || parsed.label;
     studioBadge.textContent = `O(${parsed.origin.ox}, ${parsed.origin.oy}) · ${sol.steps.length} koraka`;
@@ -1052,6 +1107,18 @@
   if (mbtnApplyParams) mbtnApplyParams.addEventListener('click', () => applyParamsFrom(mparamsFields));
 
   // Boot
+  if (wizardHost && window.KGWizard) {
+    window.KGWizard.create(wizardHost, {
+      onSolve(parsed) {
+        try {
+          launchSolution(parsed, false);
+        } catch (err) {
+          const errBox = wizardHost.querySelector('#wiz-error');
+          if (errBox) errBox.textContent = err.message || 'Greška pri rješavanju zadatka.';
+        }
+      }
+    });
+  }
   renderPresets();
   updateSlotDots();
 })();
