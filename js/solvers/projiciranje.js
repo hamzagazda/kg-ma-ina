@@ -332,21 +332,26 @@ window.KGSolverProjiciranje = (function () {
     let faces = [];
 
     if (parsed.solid === 'piramida' || parsed.solid === 'tetraedar') {
-      const V3 = G.add3(S, G.scale3(nPl, height));
+      const isOblique = Boolean(parsed.isOblique && parsed.solid === 'piramida' && parsed.points.V);
+      const V3 = isOblique ? parsed.points.V : G.add3(S, G.scale3(nPl, height));
       const vName = parsed.solid === 'tetraedar' ? lbl(parsed, 'D') : lV;
       allVerts3D.push(V3);
       allNames.push(vName);
       const vH = monge.H(V3);
 
-      if (rabS) {
-        const dirPo = G.norm2(G.sub2(rabS.pO, rabS.foot));
-        let perpPo = G.perp2(dirPo);
-        if (G.dot2(G.sub2(vH, rabS.pH), perpPo) < 0) perpPo = G.scale2(perpPo, -1);
-        const Vo = G.add2(rabS.pO, G.scale2(perpPo, height));
-        sb.addLine('Visina tijela (1. projekcija)', `Okomica na po iz ${lS}o dužine v = ${G.fmt(height)} mm -> ${vName}o`, `Nanesi visinu v = ${G.fmt(height)} mm okomito na priklonicu po.`, rabS.pO, Vo, 'construction');
-        sb.addLine('Visina tijela (1. projekcija)', `Iz ${vName}o paralelno sa eH' -> ${vName}'`, `Paralela sa eH' do okomice iz ${lS}' daje ${vName}'.`, Vo, vH, 'construction');
+      if (isOblique) {
+        sb.addMongePoint('Vrh kose piramide', vName, V3, true);
+      } else {
+        if (rabS) {
+          const dirPo = G.norm2(G.sub2(rabS.pO, rabS.foot));
+          let perpPo = G.perp2(dirPo);
+          if (G.dot2(G.sub2(vH, rabS.pH), perpPo) < 0) perpPo = G.scale2(perpPo, -1);
+          const Vo = G.add2(rabS.pO, G.scale2(perpPo, height));
+          sb.addLine('Visina tijela (1. projekcija)', `Okomica na po iz ${lS}o dužine v = ${G.fmt(height)} mm -> ${vName}o`, `Nanesi visinu v = ${G.fmt(height)} mm okomito na priklonicu po.`, rabS.pO, Vo, 'construction');
+          sb.addLine('Visina tijela (1. projekcija)', `Iz ${vName}o paralelno sa eH' -> ${vName}'`, `Paralela sa eH' do okomice iz ${lS}' daje ${vName}'.`, Vo, vH, 'construction');
+        }
+        sb.addPoint('Visina tijela (1. projekcija)', `Označi vrh ${vName}'`, `Prva projekcija vrha ${vName}.`, vH, `${vName}'`);
       }
-      sb.addPoint('Visina tijela (1. projekcija)', `Označi vrh ${vName}'`, `Prva projekcija vrha ${vName}.`, vH, `${vName}'`);
 
       faces.push(baseNames.map((_, idx) => idx));
       for (let i = 0; i < nSides; i++) faces.push([i, (i + 1) % nSides, nSides]);
@@ -389,13 +394,18 @@ window.KGSolverProjiciranje = (function () {
         faces.push([i, j, nSides + j, nSides + i]);
       }
     } else {
-      // Kocka / Prizma
+      // Kocka / Prizma (uspravna ili kosa preko gornjeg centra V)
+      const isObliquePrism = Boolean(parsed.isOblique && parsed.solid === 'prizma' && parsed.points.V);
+      const shiftVec = isObliquePrism ? G.sub3(parsed.points.V, S) : G.scale3(nPl, height);
       const topDefault = [...BASE_ALPHA].slice(nSides, 2 * nSides);
       const topLetters = topDefault.map(k => lbl(parsed, k));
-      const E3 = G.add3(base3D[0], G.scale3(nPl, height));
+      const E3 = G.add3(base3D[0], shiftVec);
       const eH = monge.H(E3);
 
-      if (rabA) {
+      if (isObliquePrism) {
+        sb.addMongePoint('Osa kose prizme', lV, parsed.points.V, true);
+        sb.addLine('Gornja osnova (1. projekcija)', `Transliraj ${baseNames[0]}' paralelno sa ${lS}'${lV}' -> ${topLetters[0]}'`, `Pomak za vektor ose ${lS}${lV}.`, baseH[0], eH, 'construction');
+      } else if (rabA) {
         const dirPo = G.norm2(G.sub2(rabA.pO, rabA.foot));
         let perpPo = G.perp2(dirPo);
         if (G.dot2(G.sub2(eH, rabA.pH), perpPo) < 0) perpPo = G.scale2(perpPo, -1);
@@ -409,7 +419,7 @@ window.KGSolverProjiciranje = (function () {
       allNames.push(topLetters[0]);
 
       for (let i = 1; i < nSides; i++) {
-        const top3 = G.add3(base3D[i], G.scale3(nPl, height));
+        const top3 = G.add3(base3D[i], shiftVec);
         allVerts3D.push(top3);
         allNames.push(topLetters[i]);
         const tH = monge.H(top3);
@@ -874,7 +884,15 @@ window.KGSolverProjiciranje = (function () {
     const nPl = G.planeNormal(E);
     let S, V, height;
 
-    if (isCyl && parsed.points.V && !parsed.points.S) {
+    if (parsed.isOblique && parsed.points.S && parsed.points.V) {
+      const rawS = parsed.points.S;
+      S = G.solvePointOnPlane(E, rawS);
+      V = parsed.points.V;
+      height = Math.abs(G.dot3(G.sub3(V, S), nPl));
+      if (height < 0.5) throw new Error(`Tačka ${lV} leži u ravnini ${lE} — visina tijela je 0.`);
+      constructPointOnPlane(sb, monge, lS, rawS, S, traces);
+      sb.addMongePoint(isCyl ? 'Središte gornje osnove (kosi valjak)' : 'Vrh kosog konusa', lV, V, true);
+    } else if (isCyl && parsed.points.V && !parsed.points.S) {
       V = parsed.points.V;
       const invX = isFinite(E.ex) ? 1 / E.ex : 0;
       const invY = isFinite(E.ey) ? 1 / E.ey : 0;
@@ -933,8 +951,9 @@ window.KGSolverProjiciranje = (function () {
       if (bH > 0.4) sb.addEllipse('Gornja osnova (1. projekcija)', `Elipsa gornje osnove oko ${lV}'`, `Translirana elipsa u centar ${lV}'.`, vH, aH, bH, rotH, 'visible');
       else sb.addLine('Gornja osnova (1. projekcija)', `Gornja osnova u 1. projekciji`, `Projekcija gornje kružnice u duž.`, G.sub2(vH, G.scale2(uH, aH)), G.add2(vH, G.scale2(uH, aH)), 'visible');
       if (G.dist2(sH, vH) > 0.5) {
-        sb.addLine('Konture valjka (1. projekcija)', 'Lijeva konturna izvodnica u H', `Spoji krajeve velikih osa.`, majH2, G.sub2(vH, G.scale2(uH, aH)), 'visible');
-        sb.addLine('Konture valjka (1. projekcija)', 'Desna konturna izvodnica u H', `Spoji krajeve velikih osa.`, majH1, G.add2(vH, G.scale2(uH, aH)), 'visible');
+        const [offH1, offH2] = ellipseParallelTangentOffsets(aH, bH, rotH, G.sub2(vH, sH));
+        sb.addLine('Konture valjka (1. projekcija)', 'Lijeva konturna izvodnica u H', `Tangenta na obje elipse paralelna sa osom ${lS}'${lV}'.`, G.add2(sH, offH1), G.add2(vH, offH1), 'visible');
+        sb.addLine('Konture valjka (1. projekcija)', 'Desna konturna izvodnica u H', `Tangenta na obje elipse paralelna sa osom ${lS}'${lV}'.`, G.add2(sH, offH2), G.add2(vH, offH2), 'visible');
       }
     }
 
@@ -970,8 +989,9 @@ window.KGSolverProjiciranje = (function () {
       if (bF > 0.4) sb.addEllipse('Gornja osnova (2. projekcija)', `Elipsa gornje osnove oko ${lV}''`, `Translirana elipsa u centar ${lV}''.`, vF, aF, bF, rotF, 'visible');
       else sb.addLine('Gornja osnova (2. projekcija)', `Gornja osnova u 2. projekciji`, `Projekcija gornje kružnice u duž.`, G.sub2(vF, G.scale2(uF, aF)), G.add2(vF, G.scale2(uF, aF)), 'visible');
       if (G.dist2(sF, vF) > 0.5) {
-        sb.addLine('Konture valjka (2. projekcija)', 'Lijeva konturna izvodnica u F', `Spoji krajeve velikih osa.`, majF2, G.sub2(vF, G.scale2(uF, aF)), 'visible');
-        sb.addLine('Konture valjka (2. projekcija)', 'Desna konturna izvodnica u F', `Spoji krajeve velikih osa.`, majF1, G.add2(vF, G.scale2(uF, aF)), 'visible');
+        const [offF1, offF2] = ellipseParallelTangentOffsets(aF, bF, rotF, G.sub2(vF, sF));
+        sb.addLine('Konture valjka (2. projekcija)', 'Lijeva konturna izvodnica u F', `Tangenta na obje elipse paralelna sa osom ${lS}''${lV}''.`, G.add2(sF, offF1), G.add2(vF, offF1), 'visible');
+        sb.addLine('Konture valjka (2. projekcija)', 'Desna konturna izvodnica u F', `Tangenta na obje elipse paralelna sa osom ${lS}''${lV}''.`, G.add2(sF, offF2), G.add2(vF, offF2), 'visible');
       }
     }
 
@@ -980,6 +1000,22 @@ window.KGSolverProjiciranje = (function () {
       monge,
       steps: sb.steps
     };
+  }
+
+  // Support offsets on rotated ellipse for contour lines parallel to `axisDir` (works for both upright & oblique cylinders!)
+  function ellipseParallelTangentOffsets(a, b, rotDeg, axisDir) {
+    const rad = G.deg2rad(rotDeg);
+    const perp = G.perp2(G.norm2(axisDir));
+    const cos = Math.cos(-rad), sin = Math.sin(-rad);
+    const px = perp.x * cos - perp.y * sin;
+    const py = perp.x * sin + perp.y * cos;
+    const th = Math.atan2(b * py, a * px);
+    const rc = Math.cos(rad), rs = Math.sin(rad);
+    const pt = t => {
+      const ux = a * Math.cos(t), uy = b * Math.sin(t);
+      return { x: ux * rc - uy * rs, y: ux * rs + uy * rc };
+    };
+    return [pt(th), pt(th + Math.PI)];
   }
 
   function ellipseTangents(C, a, b, rotDeg, P) {

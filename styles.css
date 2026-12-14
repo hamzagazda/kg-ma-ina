@@ -482,12 +482,75 @@ input, textarea {
   text-align: center;
   line-height: 1.2;
 }
+.wiz-op-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  text-align: left;
+  padding: 8px 10px;
+  min-height: 50px;
+}
+.wiz-op-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+.wiz-op-sub {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted);
+  line-height: 1.25;
+}
 .wiz-pill:hover { border-color: var(--border-strong); color: #fff; }
 .wiz-pill.active {
   background: var(--accent-soft);
   border-color: var(--accent);
   color: #ffffff;
   box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.35);
+}
+.wiz-op-pill.active .wiz-op-sub { color: #bfdbfe; }
+
+.wiz-lbl-static.plane {
+  color: #34d399;
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.wiz-scalar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.wiz-sign-btn {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-strong);
+  color: #93c5fd;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+}
+.wiz-sign-btn.neg {
+  background: var(--crimson-soft);
+  border-color: rgba(225, 29, 72, 0.45);
+  color: #fda4af;
+}
+
+.input-actions-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.btn-to-wizard {
+  width: 100%;
+  height: 44px;
+  font-size: 13.5px;
+  font-weight: 600;
+  border-radius: 11px;
 }
 
 .wiz-sub-opts {

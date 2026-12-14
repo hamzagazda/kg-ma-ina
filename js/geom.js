@@ -190,6 +190,23 @@ window.KGGeom = (function () {
     return Array.from(edgeMap.values());
   }
 
+  // Compute plane intercepts E(ex, ey, ez) from 3 non-collinear 3D points P, Q, R
+  function planeFrom3Points(P, Q, R) {
+    const n = cross3(sub3(Q, P), sub3(R, P));
+    if (len3(n) < 1e-4) {
+      throw new Error('Tačke ravnine (P, Q, R) su kolinearne ili se poklapaju — ne definišu ravninu.');
+    }
+    const d = dot3(n, P);
+    if (Math.abs(d) < 1e-4) {
+      throw new Error('Ravnina kroz zadane 3 tačke prolazi kroz ishodište O(0,0,0) — zadaj drugu tačku.');
+    }
+    return {
+      ex: Math.abs(n.x) > 1e-6 ? d / n.x : Infinity,
+      ey: Math.abs(n.y) > 1e-6 ? d / n.y : Infinity,
+      ez: Math.abs(n.z) > 1e-6 ? d / n.z : Infinity
+    };
+  }
+
   function deg2rad(d) { return d * Math.PI / 180; }
   function rad2deg(r) { return r * 180 / Math.PI; }
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -200,7 +217,7 @@ window.KGGeom = (function () {
     p2, add2, sub2, scale2, dot2, cross2, len2, dist2, norm2, perp2, mid2,
     footOnLine2, intersectLines2, rotate2, extendSeg2,
     v3, add3, sub3, scale3, dot3, cross3, len3, dist3, norm3,
-    makeMonge, solvePointOnPlane, planeNormal, orientFacesOutward, computeEdgeVisibility,
+    makeMonge, solvePointOnPlane, planeNormal, planeFrom3Points, orientFacesOutward, computeEdgeVisibility,
     deg2rad, rad2deg, clamp, fmt
   };
 })();

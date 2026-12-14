@@ -31,6 +31,7 @@
   const inputHelper = document.getElementById('input-helper');
   const inputError = document.getElementById('input-error');
   const btnSolve = document.getElementById('btn-solve');
+  const btnTextToWizard = document.getElementById('btn-text-to-wizard');
   const btnClear = document.getElementById('btn-clear');
   const btnPaste = document.getElementById('btn-paste');
   const btnOpenPresetsMobile = document.getElementById('btn-open-presets-mobile');
@@ -1107,8 +1108,9 @@
   if (mbtnApplyParams) mbtnApplyParams.addEventListener('click', () => applyParamsFrom(mparamsFields));
 
   // Boot
+  let wizardApi = null;
   if (wizardHost && window.KGWizard) {
-    window.KGWizard.create(wizardHost, {
+    wizardApi = window.KGWizard.create(wizardHost, {
       onSolve(parsed) {
         try {
           launchSolution(parsed, false);
@@ -1119,6 +1121,25 @@
       }
     });
   }
+
+  if (btnTextToWizard) {
+    btnTextToWizard.addEventListener('click', () => {
+      const raw = taskTextarea.value.trim();
+      if (!raw) {
+        inputError.textContent = 'Prvo upiši ili zalijepi tekst zadatka.';
+        return;
+      }
+      const parsed = Parser.parse(raw);
+      if (!wizardApi || !wizardApi.loadFromParsed(parsed)) {
+        inputError.textContent = 'Nisam uspio prepoznati tip zadatka iz teksta — odaberi tip ručno u Brzom unosu.';
+        return;
+      }
+      inputError.textContent = '';
+      setMobileInputView('wizard');
+      haptic(10);
+    });
+  }
+
   renderPresets();
   updateSlotDots();
 })();

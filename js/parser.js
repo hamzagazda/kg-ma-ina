@@ -112,6 +112,23 @@ window.KGParser = (function () {
     };
 
     const needPlane = () => {
+      if (p.planeMode === 'three_points' && p.planePts) {
+        const { P, Q, R } = p.planePts;
+        if (!full(P) || !full(Q) || !full(R)) {
+          E.push(`Ravnina ${lbl('E')} zadana sa 3 tačke zahtijeva sve koordinate za P, Q i R.`);
+          return false;
+        }
+        if (window.KGGeom) {
+          try {
+            p.planeE = window.KGGeom.planeFrom3Points(P, Q, R);
+            const f = v => (isFinite(v) ? window.KGGeom.fmt(v) : '∞');
+            p.notes.push(`Ravnina iz 3 tačke → ${lbl('E')}(${f(p.planeE.ex)}, ${f(p.planeE.ey)}, ${f(p.planeE.ez)})`);
+          } catch (err) {
+            E.push(err.message);
+            return false;
+          }
+        }
+      }
       const e = p.planeE;
       if (!e || !isPlaneVal(e.ex) || !isPlaneVal(e.ey) || !isPlaneVal(e.ez)) {
         E.push(`Nedostaje ispravna ravnina ${lbl('E')}(ex, ey, ez) — vrijednosti moraju biti brojevi ≠ 0 ili ∞.`);
@@ -179,7 +196,15 @@ window.KGParser = (function () {
           if (!planeOk) { needPlanePoint('S'); needPlanePoint('A'); }
           if (p1 && p2 && same3(p1, p2)) E.push(`Tačke ${lbl('S')} i ${lbl('A')} se poklapaju — poluprečnik osnove mora biti > 0.`);
         }
-        if ((p.solid === 'piramida' || p.solid === 'prizma' || p.solid === 'zarubljena_piramida') && (!isFin(p.v) || p.v <= 0)) {
+        const isOblique = Boolean(p.isOblique && (p.solid === 'piramida' || p.solid === 'prizma'));
+        if (isOblique) {
+          needFull('V', 'vrh / gornji centar kosog tijela');
+          if (planeOk && full(pts.V) && p1 && window.KGGeom) {
+            const nPl = window.KGGeom.planeNormal(p.planeE);
+            const distPl = Math.abs(window.KGGeom.dot3(window.KGGeom.sub3(pts.V, p1), nPl));
+            if (distPl < 0.5) E.push(`Tačka ${lbl('V')} leži u samoj ravnini ${lbl('E')} — visina tijela je 0.`);
+          }
+        } else if ((p.solid === 'piramida' || p.solid === 'prizma' || p.solid === 'zarubljena_piramida') && (!isFin(p.v) || p.v <= 0)) {
           E.push('Nedostaje pozitivna visina tijela (npr. v = 60 mm).');
         }
         if (p.solid === 'zarubljena_piramida' && p.topRatio !== undefined && p.topRatio !== null) {
@@ -192,13 +217,22 @@ window.KGParser = (function () {
 
       case 'cone_cylinder_plane': {
         const planeOk = needPlane();
-        const cylByV = p.solid === 'valjak' && full(pts.V) && !pts.S;
+        const cylByV = p.solid === 'valjak' && !p.isOblique && full(pts.V) && !pts.S;
+        const isOblique = Boolean(p.isOblique);
+        let solvedS = null;
         if (!cylByV) {
-          if (planeOk) needPlanePoint('S');
-          else needPlanePoint('S');
+          solvedS = needPlanePoint('S');
+        }
+        if (isOblique) {
+          needFull('V', p.solid === 'valjak' ? 'središte gornje osnove kosog valjka' : 'vrh kosog konusa');
+          if (planeOk && full(pts.V) && solvedS && window.KGGeom) {
+            const nPl = window.KGGeom.planeNormal(p.planeE);
+            const distPl = Math.abs(window.KGGeom.dot3(window.KGGeom.sub3(pts.V, solvedS), nPl));
+            if (distPl < 0.5) E.push(`Tačka ${lbl('V')} leži u samoj ravnini ${lbl('E')} — visina tijela je 0.`);
+          }
         }
         if (!isFin(p.r) || p.r <= 0) E.push('Nedostaje pozitivan poluprečnik osnove (npr. r = 30 mm).');
-        if (!cylByV && (!isFin(p.v) || p.v <= 0)) E.push('Nedostaje pozitivna visina tijela (npr. v = 60 mm).');
+        if (!cylByV && !isOblique && (!isFin(p.v) || p.v <= 0)) E.push('Nedostaje pozitivna visina tijela (npr. v = 60 mm).');
         break;
       }
 

@@ -541,6 +541,103 @@ for (let i = 0; i < 150; i++) {
   });
 }
 
+// ==================== 7. NEW FEATURES: 3-POINT PLANE, OBLIQUE SOLIDS, +/- ANGLES, TEXT->WIZARD ROUNDTRIP ====================
+for (const solid of ['kocka', 'piramida', 'prizma', 'oktaedar']) {
+  testCase(`Ravnina iz 3 tačke P,Q,R · ${solid}`, () => {
+    const wiz = Wizard.create(null);
+    const parsed = {
+      type: 'solid_in_plane', label: `3pt ${solid}`, solid, nSides: 4, baseMode: 'center_SA',
+      planeMode: 'three_points',
+      planePts: { P: { x: 90, y: 0, z: 0 }, Q: { x: 0, y: 80, z: 0 }, R: { x: 0, y: 0, z: 85 } },
+      origin: { ox: 200, oy: 145 },
+      points: { S: { x: 25, y: 25, z: null }, A: { x: 45, y: 18, z: null } },
+      v: 55
+    };
+    Parser.validate(parsed);
+    if (parsed.errors.length) throw new Error(parsed.errors.join('; '));
+    checkStepsValid(`3pt ${solid}`, runSolver(parsed));
+    void wiz;
+  });
+}
+
+testCase('Ravnina iz 3 kolinearne tačke (mora odbiti)', () => {
+  const parsed = {
+    type: 'solid_in_plane', label: '3pt bad', solid: 'kocka', nSides: 4, baseMode: 'center_SA',
+    planeMode: 'three_points',
+    planePts: { P: { x: 10, y: 10, z: 10 }, Q: { x: 20, y: 20, z: 20 }, R: { x: 30, y: 30, z: 30 } },
+    origin: { ox: 200, oy: 145 },
+    points: { S: { x: 25, y: 25, z: null }, A: { x: 45, y: 18, z: null } }
+  };
+  Parser.validate(parsed);
+  if (!parsed.errors.length) throw new Error('Nije blokirao kolinearne tačke ravnine');
+});
+
+for (const [label, parsed] of [
+  ['Kosa piramida u ravnini E', {
+    type: 'solid_in_plane', label: 'Kosa piramida', solid: 'piramida', nSides: 5, baseMode: 'center_SA', isOblique: true,
+    origin: { ox: 200, oy: 145 }, planeE: { ex: 90, ey: 80, ez: 85 },
+    points: { S: { x: 25, y: 25, z: null }, A: { x: 42, y: 18, z: null }, V: { x: 75, y: 65, z: 85 } }
+  }],
+  ['Kosa prizma u ravnini E', {
+    type: 'solid_in_plane', label: 'Kosa prizma', solid: 'prizma', nSides: 4, baseMode: 'edge_AB', isOblique: true,
+    origin: { ox: 200, oy: 145 }, planeE: { ex: 90, ey: 80, ez: 85 },
+    points: { A: { x: 20, y: 25, z: null }, B: { x: 42, y: 18, z: null }, V: { x: 70, y: 60, z: 80 } }
+  }],
+  ['Kosi konus u ravnini E', {
+    type: 'cone_cylinder_plane', label: 'Kosi konus', solid: 'konus', isOblique: true,
+    origin: { ox: 210, oy: 145 }, planeE: { ex: 100, ey: 85, ez: 95 }, r: 28,
+    points: { S: { x: 25, y: null, z: 35 }, V: { x: 78, y: 55, z: 88 } }
+  }],
+  ['Kosi valjak u ravnini E', {
+    type: 'cone_cylinder_plane', label: 'Kosi valjak', solid: 'valjak', isOblique: true,
+    origin: { ox: 210, oy: 145 }, planeE: { ex: 100, ey: 85, ez: 95 }, r: 26,
+    points: { S: { x: 25, y: null, z: 35 }, V: { x: 75, y: 62, z: 82 } }
+  }]
+]) {
+  testCase(label, () => {
+    Parser.validate(parsed);
+    if (parsed.errors.length) throw new Error(parsed.errors.join('; '));
+    checkStepsValid(label, runSolver(parsed));
+  });
+}
+
+testCase('Kosi konus sa vrhom V u samoj ravnini E (mora odbiti)', () => {
+  const parsed = {
+    type: 'cone_cylinder_plane', label: 'Kosi bad', solid: 'konus', isOblique: true,
+    origin: { ox: 210, oy: 145 }, planeE: { ex: 100, ey: 100, ez: 100 }, r: 25,
+    points: { S: { x: 30, y: 30, z: 40 }, V: { x: 50, y: 20, z: 30 } }
+  };
+  Parser.validate(parsed);
+  if (!parsed.errors.length) throw new Error('Nije blokirao V u ravnini E');
+});
+
+// All 4 sign combinations of xs'' / xs'
+for (const xs2Neg of [false, true]) {
+  for (const xs1Neg of [false, true]) {
+    testCase(`Pravac s predznaci: ${xs2Neg ? '-xs\'\'' : '+xs\'\''}, ${xs1Neg ? '-xs\'' : '+xs\''}`, () => {
+      const parsed = makeWizardParsed({ op: 'double_s', solid: 'heksaedar' });
+      parsed.xs2Neg = xs2Neg;
+      parsed.xs1Neg = xs1Neg;
+      Parser.validate(parsed);
+      if (parsed.errors.length) throw new Error(parsed.errors.join('; '));
+      checkStepsValid('signs', runSolver(parsed));
+    });
+  }
+}
+
+// Text -> Wizard -> Solve round-trip for ALL 12 UNTZ presets!
+for (const p of Presets) {
+  testCase(`Text→Wizard round-trip: ${p.id}`, () => {
+    const parsedFromText = Parser.parse(p.text);
+    const wiz = Wizard.create(null);
+    const ok = wiz.loadFromParsed(parsedFromText);
+    if (!ok) throw new Error('loadFromParsed vratio false');
+    const rebuilt = wiz.buildParsed();
+    if (rebuilt.errors.length) throw new Error(`Wizard errors: ${rebuilt.errors.join('; ')}`);
+    checkStepsValid(`roundtrip ${p.id}`, runSolver(rebuilt));
+  });
+}
+
 console.log(`\n========================================`);
 console.log(`KG ENGINE STRESS TEST: ${passed} PASSED, ${failed} FAILED (ukupno ${passed + failed})`);
 console.log(`========================================`);

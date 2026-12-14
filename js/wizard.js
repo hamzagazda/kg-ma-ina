@@ -1,8 +1,8 @@
 /* ==========================================================================
    wizard.js — Brzi unos zadataka na klikove (bez kucanja teksta!)
-   Biraš: 1) Tip zadatka -> 2) Tijelo (+ n stranica / opcije) -> 3) Brojevi
-   Podržava prilagođene oznake tačaka (npr. K, L, Σ) i direktnu KGParser
-   validaciju prije pokretanja A3 konstrukcije.
+   Biraš: 1) Tip zadatka -> 2) Tijelo (+ n stranica / uspravno/koso / 3 tačke)
+          3) Brojevi + prilagođene oznake tačaka + +/- smjer uglova
+   Podržava i loadFromParsed(parsed) za prebacivanje iz Tekst moda u Brzi unos!
    ========================================================================== */
 
 window.KGWizard = (function () {
@@ -10,15 +10,15 @@ window.KGWizard = (function () {
   const BASE_ALPHA = 'ABCDEFGHIJKLMNOP';
 
   const OPS = [
-    { id: 'in_plane', group: 'Oblast 5 · Projiciranje', label: 'Tijelo u ravnini E' },
-    { id: 'axis_sv', group: 'Oblast 5 · Projiciranje', label: 'Osa SV (dodiruje H/F)' },
-    { id: 'edge_line', group: 'Oblast 5 · Projiciranje', label: 'Brid na pravcu p + vrh' },
-    { id: 'cone_cyl', group: 'Oblast 5 · Projiciranje', label: 'Valjak / Konus u E' },
-    { id: 'double_s', group: 'Oblast 4 · Transf. / Rot.', label: '2 transf. (pravac s)' },
-    { id: 'double_mnp', group: 'Oblast 4 · Transf. / Rot.', label: '2 transf. (ravni M,N,P)' },
-    { id: 'single_t', group: 'Oblast 4 · Transf. / Rot.', label: '1 transf. (3. proj.)' },
-    { id: 'rot_f', group: 'Oblast 4 · Transf. / Rot.', label: 'Rotacija oko frontale f' },
-    { id: 'rot_h', group: 'Oblast 4 · Transf. / Rot.', label: 'Rotacija oko horizontale h' }
+    { id: 'in_plane', group: 'Oblast 5 · Projiciranje', label: 'Tijelo u ravnini E', sub: 'E(x,y,z) ili 3 tačke · S,A / A–B' },
+    { id: 'axis_sv', group: 'Oblast 5 · Projiciranje', label: 'Osa SV (dodiruje H/F)', sub: 'bridom ili vrhom dodiruje H/F' },
+    { id: 'edge_line', group: 'Oblast 5 · Projiciranje', label: 'Brid na pravcu p + vrh', sub: 'p(M,N) i tačka A u 3D' },
+    { id: 'cone_cyl', group: 'Oblast 5 · Projiciranje', label: 'Valjak / Konus u E', sub: 'uspravni ili kosi · r, v / V' },
+    { id: 'double_s', group: 'Oblast 4 · Transf. / Rot.', label: '2 transf. (pravac s)', sub: 'tačke M, N + uglovi xs\'\', xs\'' },
+    { id: 'double_mnp', group: 'Oblast 4 · Transf. / Rot.', label: '2 transf. (ravni M,N,P)', sub: 'R⊥F kroz M,N · Q⊥R kroz N,P' },
+    { id: 'single_t', group: 'Oblast 4 · Transf. / Rot.', label: '1 transf. (3. proj.)', sub: 'samo 3. projekcija (2×3)' },
+    { id: 'rot_f', group: 'Oblast 4 · Transf. / Rot.', label: 'Rotacija oko frontale f', sub: 'ugao φ oko f kroz M, ravan N' },
+    { id: 'rot_h', group: 'Oblast 4 · Transf. / Rot.', label: 'Rotacija oko horizontale h', sub: 'ugao φ oko h kroz M, ravan N' }
   ];
 
   const SOLIDS_BY_OP = {
@@ -64,8 +64,8 @@ window.KGWizard = (function () {
     ],
     in_plane: [
       { id: 'kocka', label: 'Kocka' },
-      { id: 'prizma', label: 'Prizma', hasSides: true },
-      { id: 'piramida', label: 'Piramida', hasSides: true },
+      { id: 'prizma', label: 'Prizma', hasSides: true, canOblique: true },
+      { id: 'piramida', label: 'Piramida', hasSides: true, canOblique: true },
       { id: 'zarubljena_piramida', label: 'Zarubljena', hasSides: true },
       { id: 'tetraedar', label: 'Tetraedar' },
       { id: 'oktaedar', label: 'Oktaedar' }
@@ -81,8 +81,8 @@ window.KGWizard = (function () {
       { id: 'piramida', label: 'Piramida', hasSides: true }
     ],
     cone_cyl: [
-      { id: 'konus', label: 'Konus (stožac)' },
-      { id: 'valjak', label: 'Valjak' }
+      { id: 'konus', label: 'Konus (stožac)', canOblique: true },
+      { id: 'valjak', label: 'Valjak', canOblique: true }
     ]
   };
 
@@ -96,7 +96,7 @@ window.KGWizard = (function () {
 
   function fmtVal(v) {
     if (v === null || v === undefined || Number.isNaN(v)) return '';
-    if (v === Infinity) return '∞';
+    if (v === Infinity) return 'inf';
     return String(v);
   }
 
@@ -104,26 +104,37 @@ window.KGWizard = (function () {
     return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  // Generate clean working example values for ANY (op, solid, nSides, sub-options) combo
   function makeExampleData(cfg) {
-    const { op, solid, nSides, baseMode, touchPlane, cylMode, singleMode } = cfg;
+    const { op, solid, nSides, baseMode, planeMode, isOblique, touchPlane, cylMode, singleMode } = cfg;
     const data = {
       origin: { ox: '200', oy: '145' },
       planeE: { ex: '-40', ey: '-40', ez: '60' },
+      planePts: {
+        P: { x: '90', y: '0', z: '0' },
+        Q: { x: '0', y: '80', z: '0' },
+        R: { x: '0', y: '0', z: '85' }
+      },
       points: {},
       labels: {},
       scalars: { v: '60', r: '30', topRatio: '0.5', xs2: '60', xs1: '60', xs2Neg: false, xs1Neg: true, rotAngle: '-120', axisAngle: '-60' }
     };
 
     if (op === 'in_plane') {
-      if (baseMode === 'edge_AB') {
+      if (planeMode === 'three_points' || baseMode === 'edge_AB') {
         data.planeE = { ex: '90', ey: '80', ez: '85' };
-        data.points.A = { x: '20', y: '25', z: '' };
-        data.points.B = { x: '45', y: '18', z: '' };
+        if (baseMode === 'edge_AB') {
+          data.points.A = { x: '20', y: '25', z: '' };
+          data.points.B = { x: '45', y: '18', z: '' };
+        } else {
+          data.points.S = { x: '25', y: '25', z: '' };
+          data.points.A = { x: '45', y: '18', z: '' };
+        }
+        if (isOblique) data.points.V = { x: '70', y: '65', z: '85' };
       } else {
         data.planeE = { ex: '-40', ey: '-40', ez: '60' };
         data.points.S = { x: '-35', y: '', z: '55' };
         data.points.A = { x: '-40', y: '', z: '25' };
+        if (isOblique) data.points.V = { x: '15', y: '25', z: '95' };
       }
       data.scalars.v = '65';
       return data;
@@ -153,7 +164,12 @@ window.KGWizard = (function () {
 
     if (op === 'cone_cyl') {
       data.origin = { ox: '210', oy: '145' };
-      if (solid === 'valjak' && cylMode === 'top_V') {
+      if (isOblique) {
+        data.planeE = { ex: '100', ey: '85', ez: '95' };
+        data.points.S = { x: '25', y: '', z: '35' };
+        data.points.V = { x: '75', y: '60', z: '85' };
+        data.scalars.r = '28';
+      } else if (solid === 'valjak' && cylMode === 'top_V') {
         data.planeE = { ex: '67', ey: '58', ez: '50' };
         data.points.V = { x: '17', y: '55', z: '58' };
         data.scalars.r = '30';
@@ -166,7 +182,7 @@ window.KGWizard = (function () {
       return data;
     }
 
-    // Oblast 4: build regular polygon base in z = 0..10
+    // Oblast 4
     data.origin = (op === 'rot_f' || op === 'rot_h') ? { ox: '95', oy: '145' } : { ox: '190', oy: '150' };
     const n = (solid === 'tetraedar' || solid === 'oktaedar') ? 3 : (solid === 'heksaedar' ? 4 : nSides);
     const cx = 48, cy = 28, rad = 18;
@@ -192,7 +208,6 @@ window.KGWizard = (function () {
         data.points[BASE_ALPHA[n + i]] = { x: String(tx), y: String(ty), z: '42' };
       }
     } else {
-      // Prizma or Piramida (n = 3..6)
       for (let i = 0; i < n; i++) {
         const ang = (2 * Math.PI * i) / n;
         data.points[BASE_ALPHA[i]] = {
@@ -235,11 +250,13 @@ window.KGWizard = (function () {
       op: 'in_plane',
       solid: 'kocka',
       nSides: 4,
-      baseMode: 'center_SA', // 'center_SA' | 'edge_AB'
-      touchPlane: 'H',       // 'H' | 'F'
-      touchMode: 'edge',     // 'edge' | 'vertex'
-      cylMode: 'base_Sv',    // 'base_Sv' | 'top_V'
-      singleMode: 'angle_s', // 'angle_s' | 'planes_MN'
+      baseMode: 'center_SA',     // 'center_SA' | 'edge_AB'
+      planeMode: 'intercepts',   // 'intercepts' | 'three_points'
+      isOblique: false,          // true for kosa piramida/prizma/konus/valjak
+      touchPlane: 'H',           // 'H' | 'F'
+      touchMode: 'edge',         // 'edge' | 'vertex'
+      cylMode: 'base_Sv',        // 'base_Sv' | 'top_V'
+      singleMode: 'angle_s',     // 'angle_s' | 'planes_MN'
       showExtraVerts: false,
       data: null
     };
@@ -264,7 +281,92 @@ window.KGWizard = (function () {
       return (state.data.labels && state.data.labels[key]) || key;
     }
 
-    // Build exact parsed object directly from Wizard state (zero text regexes!)
+    // Load ANY parsed task (from Text parser or Presets) directly into Wizard controls!
+    function loadFromParsed(p) {
+      if (!p || p.type === 'unknown') return false;
+      state.planeMode = 'intercepts';
+      state.isOblique = Boolean(p.isOblique);
+      state.showExtraVerts = false;
+
+      if (p.type === 'double_transformation') {
+        state.op = p.mode === 'planes_MNP' ? 'double_mnp' : 'double_s';
+        state.solid = p.solid || 'heksaedar';
+      } else if (p.type === 'single_transformation') {
+        state.op = 'single_t';
+        state.singleMode = p.mode === 'planes_MN' ? 'planes_MN' : 'angle_s';
+        state.solid = p.solid || 'heksaedar';
+      } else if (p.type === 'rotation_frontala') {
+        state.op = 'rot_f';
+        state.solid = p.solid || 'heksaedar';
+      } else if (p.type === 'rotation_horizontala') {
+        state.op = 'rot_h';
+        state.solid = p.solid || 'heksaedar';
+      } else if (p.type === 'solid_in_plane') {
+        state.op = 'in_plane';
+        state.solid = p.solid || 'kocka';
+        state.baseMode = p.baseMode || 'center_SA';
+      } else if (p.type === 'pyramid_axis_sv') {
+        state.op = 'axis_sv';
+        state.solid = p.isPrismBody ? 'prizma' : 'piramida';
+        state.touchPlane = p.touchPlane || 'H';
+        state.touchMode = p.touchMode || 'edge';
+      } else if (p.type === 'tetrahedron_edge_line') {
+        state.op = 'edge_line';
+        state.solid = 'tetraedar';
+      } else if (p.type === 'cube_edge_line') {
+        state.op = 'edge_line';
+        state.solid = 'kocka';
+      } else if (p.type === 'solid_edge_line') {
+        state.op = 'edge_line';
+        state.solid = p.solid || 'prizma';
+      } else if (p.type === 'cone_cylinder_plane') {
+        state.op = 'cone_cyl';
+        state.solid = p.solid || 'konus';
+        state.cylMode = (state.solid === 'valjak' && p.points && p.points.V && !p.points.S) ? 'top_V' : 'base_Sv';
+      }
+
+      if (p.nSides && p.nSides >= 3 && p.nSides <= 6) state.nSides = p.nSides;
+
+      const d = makeExampleData(state);
+      d.points = {};
+      if (p.origin) {
+        d.origin = { ox: fmtVal(p.origin.ox), oy: fmtVal(p.origin.oy) };
+      }
+      if (p.planeE) {
+        d.planeE = { ex: fmtVal(p.planeE.ex), ey: fmtVal(p.planeE.ey), ez: fmtVal(p.planeE.ez) };
+      }
+      if (p.points) {
+        const isPlaneOp = state.op === 'in_plane' || state.op === 'cone_cyl';
+        Object.keys(p.points).forEach(k => {
+          if (k === 'E' && isPlaneOp) return;
+          const pt = p.points[k];
+          d.points[k] = { x: fmtVal(pt.x), y: fmtVal(pt.y), z: fmtVal(pt.z) };
+        });
+      }
+      d.labels = Object.assign({}, p.labels || {});
+      d.scalars = {
+        v: fmtVal(p.v),
+        r: fmtVal(p.r),
+        topRatio: fmtVal(p.topRatio !== undefined && p.topRatio !== null ? p.topRatio : 0.5),
+        xs2: fmtVal(p.xs2),
+        xs1: fmtVal(p.xs1),
+        xs2Neg: Boolean(p.xs2Neg),
+        xs1Neg: p.xs1Neg !== undefined ? Boolean(p.xs1Neg) : true,
+        rotAngle: fmtVal(p.rotAngle),
+        axisAngle: fmtVal(p.axisAngle)
+      };
+
+      // If Oblast 4 preset has extra points (e.g. D, E..H), auto-expand extra verts so user sees all loaded coords!
+      if (['double_s', 'double_mnp', 'single_t', 'rot_f', 'rot_h'].includes(state.op)) {
+        const hasExtra = Object.keys(d.points).some(k => ['D', 'E', 'F', 'G', 'H', 'V'].includes(k));
+        if (hasExtra) state.showExtraVerts = true;
+      }
+
+      state.data = d;
+      if (containerEl) render();
+      return true;
+    }
+
     function buildParsed() {
       const d = state.data;
       const ox = parseInputVal(d.origin.ox, false);
@@ -272,8 +374,7 @@ window.KGWizard = (function () {
       const origin = { ox, oy };
       const labels = Object.assign({}, d.labels || {});
 
-      const readPt = key => {
-        const raw = d.points[key];
+      const readPt = raw => {
         if (!raw) return null;
         const x = parseInputVal(raw.x, false);
         const y = parseInputVal(raw.y, false);
@@ -284,7 +385,7 @@ window.KGWizard = (function () {
 
       const points = {};
       Object.keys(d.points).forEach(k => {
-        const pt = readPt(k);
+        const pt = readPt(d.points[k]);
         if (pt) points[k] = pt;
       });
 
@@ -293,6 +394,12 @@ window.KGWizard = (function () {
         ey: parseInputVal(d.planeE.ey, true),
         ez: parseInputVal(d.planeE.ez, true)
       };
+
+      const planePts = d.planePts ? {
+        P: readPt(d.planePts.P),
+        Q: readPt(d.planePts.Q),
+        R: readPt(d.planePts.R)
+      } : null;
 
       const v = parseInputVal(d.scalars.v, false);
       const r = parseInputVal(d.scalars.r, false);
@@ -303,20 +410,25 @@ window.KGWizard = (function () {
       const axisAngle = parseInputVal(d.scalars.axisAngle, false);
 
       let parsed;
-      const solidTitle = currentSolidMeta().label.toLowerCase();
+      const meta = currentSolidMeta();
+      const solidTitle = meta.label.toLowerCase();
+      const obliqueActive = Boolean(state.isOblique && meta.canOblique);
 
       if (state.op === 'in_plane') {
-        const nSides = currentSolidMeta().hasSides ? state.nSides : (state.solid === 'tetraedar' || state.solid === 'oktaedar' ? 3 : 4);
+        const nSides = meta.hasSides ? state.nSides : (state.solid === 'tetraedar' || state.solid === 'oktaedar' ? 3 : 4);
         parsed = {
           type: 'solid_in_plane',
-          label: `Projiciranje (${solidTitle}${currentSolidMeta().hasSides ? ` ${nSides}-strana` : ''}) u ravnini ${getLabel('E')}`,
+          label: `Projiciranje (${obliqueActive ? 'kosa ' : ''}${solidTitle}${meta.hasSides ? ` ${nSides}-strana` : ''}) u ravnini ${getLabel('E')}`,
           solid: state.solid,
           nSides,
           baseMode: state.baseMode,
+          planeMode: state.planeMode,
+          planePts: state.planeMode === 'three_points' ? planePts : null,
+          isOblique: obliqueActive,
           origin,
           planeE,
           points,
-          v,
+          v: obliqueActive ? null : v,
           topRatio: state.solid === 'zarubljena_piramida' ? (topRatio !== null ? topRatio : 0.5) : null,
           labels
         };
@@ -335,30 +447,35 @@ window.KGWizard = (function () {
         };
       } else if (state.op === 'edge_line') {
         const type = state.solid === 'tetraedar' ? 'tetrahedron_edge_line' : (state.solid === 'kocka' ? 'cube_edge_line' : 'solid_edge_line');
-        const nSides = currentSolidMeta().hasSides ? state.nSides : (state.solid === 'tetraedar' ? 3 : 4);
+        const nSides = meta.hasSides ? state.nSides : (state.solid === 'tetraedar' ? 3 : 4);
         parsed = {
           type,
           solid: state.solid,
           nSides,
           v,
-          label: `${currentSolidMeta().label} (brid na p(${getLabel('M')},${getLabel('N')}), vrh ${getLabel('A')})`,
+          label: `${meta.label} (brid na p(${getLabel('M')},${getLabel('N')}), vrh ${getLabel('A')})`,
           origin,
           points,
           labels
         };
       } else if (state.op === 'cone_cyl') {
         const ptsFiltered = Object.assign({}, points);
-        if (state.solid === 'valjak' && state.cylMode === 'top_V') delete ptsFiltered.S;
-        else delete ptsFiltered.V;
+        if (!obliqueActive) {
+          if (state.solid === 'valjak' && state.cylMode === 'top_V') delete ptsFiltered.S;
+          else delete ptsFiltered.V;
+        }
         parsed = {
           type: 'cone_cylinder_plane',
           solid: state.solid,
-          label: `Uspravni ${state.solid === 'valjak' ? 'valjak' : 'konus'} u ravnini ${getLabel('E')}`,
+          isOblique: obliqueActive,
+          planeMode: state.planeMode,
+          planePts: state.planeMode === 'three_points' ? planePts : null,
+          label: `${obliqueActive ? 'Kosi' : 'Uspravni'} ${state.solid === 'valjak' ? 'valjak' : 'konus'} u ravnini ${getLabel('E')}`,
           origin,
           planeE,
           points: ptsFiltered,
           r,
-          v: (state.solid === 'valjak' && state.cylMode === 'top_V') ? null : v,
+          v: (obliqueActive || (state.solid === 'valjak' && state.cylMode === 'top_V')) ? null : v,
           labels
         };
       } else if (state.op === 'single_t') {
@@ -366,7 +483,7 @@ window.KGWizard = (function () {
           type: 'single_transformation',
           solid: state.solid,
           mode: state.singleMode,
-          nSides: currentSolidMeta().hasSides ? state.nSides : null,
+          nSides: meta.hasSides ? state.nSides : null,
           v,
           label: `Jedna transformacija (${solidTitle})`,
           origin,
@@ -380,7 +497,7 @@ window.KGWizard = (function () {
           type: 'double_transformation',
           solid: state.solid,
           mode: state.op === 'double_mnp' ? 'planes_MNP' : 'direction_s',
-          nSides: currentSolidMeta().hasSides ? state.nSides : null,
+          nSides: meta.hasSides ? state.nSides : null,
           v,
           label: `Dvije transformacije (${solidTitle})`,
           origin,
@@ -396,7 +513,7 @@ window.KGWizard = (function () {
         parsed = {
           type: isH ? 'rotation_horizontala' : 'rotation_frontala',
           solid: state.solid,
-          nSides: currentSolidMeta().hasSides ? state.nSides : null,
+          nSides: meta.hasSides ? state.nSides : null,
           v,
           label: `Rotacija (${solidTitle}) oko ${isH ? 'horizontale h' : 'frontale f'}`,
           origin,
@@ -415,6 +532,7 @@ window.KGWizard = (function () {
       const specs = [];
       const extraSpecs = [];
       const meta = currentSolidMeta();
+      const obliqueActive = Boolean(state.isOblique && meta.canOblique);
       const n = meta.hasSides ? state.nSides : (state.solid === 'tetraedar' || state.solid === 'oktaedar' ? 3 : 4);
 
       if (state.op === 'in_plane') {
@@ -425,6 +543,9 @@ window.KGWizard = (function () {
           specs.push({ key: 'S', hint: 'Središte osnove (prazno = iz E)' });
           specs.push({ key: 'A', hint: 'Jedan vrh osnove (prazno = iz E)' });
         }
+        if (obliqueActive) {
+          specs.push({ key: 'V', hint: state.solid === 'prizma' ? 'Gornji centar kose prizme' : 'Vrh kose piramide', sep: true });
+        }
       } else if (state.op === 'axis_sv') {
         specs.push({ key: 'S', hint: 'Središte donje osnove' });
         specs.push({ key: 'V', hint: state.solid === 'prizma' ? 'Središte gornje osnove' : 'Vrh piramide' });
@@ -433,13 +554,15 @@ window.KGWizard = (function () {
         specs.push({ key: 'N', hint: '2. tačka pravca p' });
         specs.push({ key: 'A', hint: 'Zadani vrh tijela' });
       } else if (state.op === 'cone_cyl') {
-        if (state.solid === 'valjak' && state.cylMode === 'top_V') {
+        if (obliqueActive) {
+          specs.push({ key: 'S', hint: 'Središte osnove u ravnini E' });
+          specs.push({ key: 'V', hint: state.solid === 'valjak' ? 'Središte gornje osnove' : 'Vrh kosog konusa', sep: true });
+        } else if (state.solid === 'valjak' && state.cylMode === 'top_V') {
           specs.push({ key: 'V', hint: 'Središte gornje osnove' });
         } else {
           specs.push({ key: 'S', hint: 'Središte osnove u ravnini E' });
         }
       } else {
-        // Oblast 4: solid vertices + auxiliary M, N, (P)
         if (state.solid === 'heksaedar') {
           specs.push({ key: 'A', hint: 'Vrh osnove' });
           specs.push({ key: 'B', hint: 'Vrh osnove' });
@@ -470,7 +593,6 @@ window.KGWizard = (function () {
           extraSpecs.push({ key: 'V', hint: 'Vrh V (alternativa)' });
         }
 
-        // Auxiliary M, N, P for Oblast 4
         specs.push({ key: 'M', hint: state.op.startsWith('rot') ? 'Tačka na osi rotacije' : 'Tačka 1. ravni R⊥F', sep: true });
         if (state.op !== 'single_t' || state.singleMode === 'planes_MN') {
           specs.push({ key: 'N', hint: state.op.startsWith('rot') ? 'Ravan transformacije' : 'Tačka ravni Q⊥R / 2×3' });
@@ -501,13 +623,32 @@ window.KGWizard = (function () {
       `;
     }
 
+    function renderPlane3PtRow(key, hint) {
+      const pt = state.data.planePts[key] || { x: '', y: '', z: '' };
+      return `
+        <div class="wiz-pt-row wiz-plane-row">
+          <div class="wiz-pt-id">
+            <span class="wiz-lbl-static plane">${key}</span>
+            <span class="wiz-pt-hint">${esc(hint)}</span>
+          </div>
+          <div class="wiz-coords">
+            <label><span>x</span><input type="text" class="wiz-num" data-plpt="${key}" data-axis="x" value="${esc(pt.x)}" placeholder="0" autocomplete="off" /></label>
+            <label><span>y</span><input type="text" class="wiz-num" data-plpt="${key}" data-axis="y" value="${esc(pt.y)}" placeholder="0" autocomplete="off" /></label>
+            <label><span>z</span><input type="text" class="wiz-num" data-plpt="${key}" data-axis="z" value="${esc(pt.z)}" placeholder="0" autocomplete="off" /></label>
+          </div>
+        </div>
+      `;
+    }
+
     function renderScalarsHTML() {
       const d = state.data.scalars;
+      const meta = currentSolidMeta();
+      const obliqueActive = Boolean(state.isOblique && meta.canOblique);
       const items = [];
       const needsV =
-        (state.op === 'in_plane' && (state.solid === 'prizma' || state.solid === 'piramida' || state.solid === 'zarubljena_piramida')) ||
+        (state.op === 'in_plane' && !obliqueActive && (state.solid === 'prizma' || state.solid === 'piramida' || state.solid === 'zarubljena_piramida')) ||
         (state.op === 'edge_line' && (state.solid === 'prizma' || state.solid === 'piramida')) ||
-        (state.op === 'cone_cyl' && !(state.solid === 'valjak' && state.cylMode === 'top_V')) ||
+        (state.op === 'cone_cyl' && !obliqueActive && !(state.solid === 'valjak' && state.cylMode === 'top_V')) ||
         (!['in_plane', 'axis_sv', 'edge_line', 'cone_cyl'].includes(state.op) && (state.solid === 'prizma' || state.solid === 'piramida'));
 
       if (state.op === 'cone_cyl') {
@@ -520,10 +661,26 @@ window.KGWizard = (function () {
         items.push(`<label class="wiz-scalar"><span>Omjer gornje (0–1)</span><input type="text" class="wiz-num" data-scalar="topRatio" value="${esc(d.topRatio)}" placeholder="0.5" autocomplete="off" /></label>`);
       }
       if (state.op === 'double_s' || (state.op === 'single_t' && state.singleMode === 'angle_s')) {
-        items.push(`<label class="wiz-scalar"><span>Ugao xs'' (°)</span><input type="text" class="wiz-num" data-scalar="xs2" value="${esc(d.xs2)}" placeholder="60" autocomplete="off" /></label>`);
+        items.push(`
+          <div class="wiz-scalar">
+            <div class="wiz-scalar-head">
+              <span>Ugao ${d.xs2Neg ? "-xs''" : "+xs''"} (°)</span>
+              <button type="button" class="wiz-sign-btn${d.xs2Neg ? ' neg' : ''}" data-toggle-sign="xs2Neg">${d.xs2Neg ? '−x' : '+x'}</button>
+            </div>
+            <input type="text" class="wiz-num" data-scalar="xs2" value="${esc(d.xs2)}" placeholder="60" autocomplete="off" />
+          </div>
+        `);
       }
       if (state.op === 'double_s') {
-        items.push(`<label class="wiz-scalar"><span>Ugao -xs' (°)</span><input type="text" class="wiz-num" data-scalar="xs1" value="${esc(d.xs1)}" placeholder="60" autocomplete="off" /></label>`);
+        items.push(`
+          <div class="wiz-scalar">
+            <div class="wiz-scalar-head">
+              <span>Ugao ${d.xs1Neg ? "-xs'" : "+xs'"} (°)</span>
+              <button type="button" class="wiz-sign-btn${d.xs1Neg ? ' neg' : ''}" data-toggle-sign="xs1Neg">${d.xs1Neg ? '−x' : '+x'}</button>
+            </div>
+            <input type="text" class="wiz-num" data-scalar="xs1" value="${esc(d.xs1)}" placeholder="60" autocomplete="off" />
+          </div>
+        `);
       }
       if (state.op === 'rot_f' || state.op === 'rot_h') {
         const axName = state.op === 'rot_h' ? 'horizontale h' : 'frontale f';
@@ -535,6 +692,7 @@ window.KGWizard = (function () {
     }
 
     function updateStatusOnly() {
+      if (!containerEl) return;
       const box = containerEl.querySelector('#wiz-status');
       const errBox = containerEl.querySelector('#wiz-error');
       const parsed = buildParsed();
@@ -562,9 +720,11 @@ window.KGWizard = (function () {
     }
 
     function render() {
+      if (!containerEl) return;
       const solids = currentSolidList();
       if (!solids.some(s => s.id === state.solid)) state.solid = solids[0].id;
       const meta = currentSolidMeta();
+      if (!meta.canOblique) state.isOblique = false;
       const { specs, extraSpecs } = getPointSpecs();
       const needsPlane = state.op === 'in_plane' || state.op === 'cone_cyl';
 
@@ -577,7 +737,12 @@ window.KGWizard = (function () {
       const opsHTML = Object.keys(opGroups).map(g => `
         <div class="wiz-group-label">${esc(g)}</div>
         <div class="wiz-pill-grid">
-          ${opGroups[g].map(o => `<button type="button" class="wiz-pill${state.op === o.id ? ' active' : ''}" data-op="${o.id}">${esc(o.label)}</button>`).join('')}
+          ${opGroups[g].map(o => `
+            <button type="button" class="wiz-pill wiz-op-pill${state.op === o.id ? ' active' : ''}" data-op="${o.id}">
+              <span class="wiz-op-title">${esc(o.label)}</span>
+              <span class="wiz-op-sub">${esc(o.sub)}</span>
+            </button>
+          `).join('')}
         </div>
       `).join('');
 
@@ -598,16 +763,38 @@ window.KGWizard = (function () {
           </div>
         `);
       }
+      if (needsPlane) {
+        subOpts.push(`
+          <div class="wiz-sub-row">
+            <span class="wiz-sub-lbl">Ravnina E:</span>
+            <div class="wiz-seg">
+              <button type="button" class="wiz-seg-btn${state.planeMode === 'intercepts' ? ' active' : ''}" data-planemode="intercepts">Odsječci (ex,ey,ez)</button>
+              <button type="button" class="wiz-seg-btn${state.planeMode === 'three_points' ? ' active' : ''}" data-planemode="three_points">3 tačke (P,Q,R)</button>
+            </div>
+          </div>
+        `);
+      }
       if (state.op === 'in_plane') {
         subOpts.push(`
           <div class="wiz-sub-row">
-            <span class="wiz-sub-lbl">Zadano:</span>
+            <span class="wiz-sub-lbl">Osnova:</span>
             <div class="wiz-seg">
               <button type="button" class="wiz-seg-btn${state.baseMode === 'center_SA' ? ' active' : ''}" data-basemode="center_SA">Središte S + vrh A</button>
               <button type="button" class="wiz-seg-btn${state.baseMode === 'edge_AB' ? ' active' : ''}" data-basemode="edge_AB">Brid A–B</button>
             </div>
           </div>
         `);
+        if (meta.canOblique) {
+          subOpts.push(`
+            <div class="wiz-sub-row">
+              <span class="wiz-sub-lbl">Tip tijela:</span>
+              <div class="wiz-seg">
+                <button type="button" class="wiz-seg-btn${!state.isOblique ? ' active' : ''}" data-oblique="0">Uspravno (v)</button>
+                <button type="button" class="wiz-seg-btn${state.isOblique ? ' active' : ''}" data-oblique="1">Koso (vrh V)</button>
+              </div>
+            </div>
+          `);
+        }
       }
       if (state.op === 'axis_sv') {
         subOpts.push(`
@@ -627,13 +814,14 @@ window.KGWizard = (function () {
           </div>
         `);
       }
-      if (state.op === 'cone_cyl' && state.solid === 'valjak') {
+      if (state.op === 'cone_cyl') {
         subOpts.push(`
           <div class="wiz-sub-row">
             <span class="wiz-sub-lbl">Zadano:</span>
             <div class="wiz-seg">
-              <button type="button" class="wiz-seg-btn${state.cylMode === 'base_Sv' ? ' active' : ''}" data-cylmode="base_Sv">Donji centar S + v</button>
-              <button type="button" class="wiz-seg-btn${state.cylMode === 'top_V' ? ' active' : ''}" data-cylmode="top_V">Gornji centar V</button>
+              <button type="button" class="wiz-seg-btn${!state.isOblique && state.cylMode === 'base_Sv' ? ' active' : ''}" data-conemode="upright_Sv">Uspravni (S + v)</button>
+              ${state.solid === 'valjak' ? `<button type="button" class="wiz-seg-btn${!state.isOblique && state.cylMode === 'top_V' ? ' active' : ''}" data-conemode="upright_V">Uspravni (V)</button>` : ''}
+              <button type="button" class="wiz-seg-btn${state.isOblique ? ' active' : ''}" data-conemode="oblique_SV">Kosi (S + V)</button>
             </div>
           </div>
         `);
@@ -650,19 +838,29 @@ window.KGWizard = (function () {
         `);
       }
 
-      const planeHTML = needsPlane ? `
-        <div class="wiz-pt-row wiz-plane-row">
-          <div class="wiz-pt-id">
-            <input type="text" class="wiz-lbl-inp" data-lbl-key="E" value="${esc(getLabel('E'))}" maxlength="4" aria-label="Oznaka ravnine" title="Promijeni oznaku ravnine" />
-            <span class="wiz-pt-hint">Ravnina (upiši inf za ∞)</span>
-          </div>
-          <div class="wiz-coords">
-            <label><span>ex</span><input type="text" class="wiz-num" data-plane="ex" value="${esc(state.data.planeE.ex)}" placeholder="∞" autocomplete="off" /></label>
-            <label><span>ey</span><input type="text" class="wiz-num" data-plane="ey" value="${esc(state.data.planeE.ey)}" placeholder="∞" autocomplete="off" /></label>
-            <label><span>ez</span><input type="text" class="wiz-num" data-plane="ez" value="${esc(state.data.planeE.ez)}" placeholder="∞" autocomplete="off" /></label>
-          </div>
-        </div>
-      ` : '';
+      let planeHTML = '';
+      if (needsPlane) {
+        if (state.planeMode === 'three_points') {
+          planeHTML =
+            renderPlane3PtRow('P', '1. tačka ravnine E') +
+            renderPlane3PtRow('Q', '2. tačka ravnine E') +
+            renderPlane3PtRow('R', '3. tačka ravnine E');
+        } else {
+          planeHTML = `
+            <div class="wiz-pt-row wiz-plane-row">
+              <div class="wiz-pt-id">
+                <input type="text" class="wiz-lbl-inp" data-lbl-key="E" value="${esc(getLabel('E'))}" maxlength="4" aria-label="Oznaka ravnine" title="Promijeni oznaku ravnine" />
+                <span class="wiz-pt-hint">Ravnina (upiši inf za ∞)</span>
+              </div>
+              <div class="wiz-coords">
+                <label><span>ex</span><input type="text" class="wiz-num" data-plane="ex" value="${esc(state.data.planeE.ex)}" placeholder="∞" autocomplete="off" /></label>
+                <label><span>ey</span><input type="text" class="wiz-num" data-plane="ey" value="${esc(state.data.planeE.ey)}" placeholder="∞" autocomplete="off" /></label>
+                <label><span>ez</span><input type="text" class="wiz-num" data-plane="ez" value="${esc(state.data.planeE.ez)}" placeholder="∞" autocomplete="off" /></label>
+              </div>
+            </div>
+          `;
+        }
+      }
 
       containerEl.innerHTML = `
         <div class="wiz-section">
@@ -731,6 +929,7 @@ window.KGWizard = (function () {
       containerEl.querySelectorAll('[data-op]').forEach(btn => {
         btn.addEventListener('click', () => {
           state.op = btn.dataset.op;
+          state.isOblique = false;
           const validSolids = currentSolidList();
           if (!validSolids.some(s => s.id === state.solid)) state.solid = validSolids[0].id;
           state.data = makeExampleData(state);
@@ -741,6 +940,7 @@ window.KGWizard = (function () {
       containerEl.querySelectorAll('[data-solid]').forEach(btn => {
         btn.addEventListener('click', () => {
           state.solid = btn.dataset.solid;
+          state.isOblique = false;
           state.data = makeExampleData(state);
           render();
         });
@@ -754,9 +954,36 @@ window.KGWizard = (function () {
         });
       });
 
+      containerEl.querySelectorAll('[data-planemode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.planeMode = btn.dataset.planemode;
+          state.data = makeExampleData(state);
+          render();
+        });
+      });
+
       containerEl.querySelectorAll('[data-basemode]').forEach(btn => {
         btn.addEventListener('click', () => {
           state.baseMode = btn.dataset.basemode;
+          state.data = makeExampleData(state);
+          render();
+        });
+      });
+
+      containerEl.querySelectorAll('[data-oblique]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.isOblique = btn.dataset.oblique === '1';
+          state.data = makeExampleData(state);
+          render();
+        });
+      });
+
+      containerEl.querySelectorAll('[data-conemode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const m = btn.dataset.conemode;
+          if (m === 'oblique_SV') { state.isOblique = true; state.cylMode = 'base_Sv'; }
+          else if (m === 'upright_V') { state.isOblique = false; state.cylMode = 'top_V'; }
+          else { state.isOblique = false; state.cylMode = 'base_Sv'; }
           state.data = makeExampleData(state);
           render();
         });
@@ -777,18 +1004,18 @@ window.KGWizard = (function () {
         });
       });
 
-      containerEl.querySelectorAll('[data-cylmode]').forEach(btn => {
+      containerEl.querySelectorAll('[data-singlemode]').forEach(btn => {
         btn.addEventListener('click', () => {
-          state.cylMode = btn.dataset.cylmode;
+          state.singleMode = btn.dataset.singlemode;
           state.data = makeExampleData(state);
           render();
         });
       });
 
-      containerEl.querySelectorAll('[data-singlemode]').forEach(btn => {
+      containerEl.querySelectorAll('[data-toggle-sign]').forEach(btn => {
         btn.addEventListener('click', () => {
-          state.singleMode = btn.dataset.singlemode;
-          state.data = makeExampleData(state);
+          const key = btn.dataset.toggleSign;
+          state.data.scalars[key] = !state.data.scalars[key];
           render();
         });
       });
@@ -834,6 +1061,15 @@ window.KGWizard = (function () {
         });
       });
 
+      containerEl.querySelectorAll('[data-plpt]').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const k = inp.dataset.plpt;
+          if (!state.data.planePts[k]) state.data.planePts[k] = { x: '', y: '', z: '' };
+          state.data.planePts[k][inp.dataset.axis] = inp.value;
+          updateStatusOnly();
+        });
+      });
+
       containerEl.querySelectorAll('[data-pt]').forEach(inp => {
         inp.addEventListener('input', () => {
           const pt = ensurePoint(inp.dataset.pt);
@@ -874,8 +1110,8 @@ window.KGWizard = (function () {
       }
     }
 
-    render();
-    return { render, buildParsed };
+    if (containerEl) render();
+    return { render, buildParsed, loadFromParsed };
   }
 
   return { create, OPS, SOLIDS_BY_OP, makeExampleData };
