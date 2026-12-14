@@ -258,10 +258,241 @@ window.KGWizard = (function () {
       cylMode: 'base_Sv',        // 'base_Sv' | 'top_V'
       singleMode: 'angle_s',     // 'angle_s' | 'planes_MN'
       showExtraVerts: false,
+      isExample: true,
       data: null
     };
 
     state.data = makeExampleData(state);
+
+    // Compact live SVG schematic explaining what each letter/angle means for the selected task
+    function renderGuideCard() {
+      const lE = esc(getLabel('E'));
+      const lS = esc(getLabel('S'));
+      const lA = esc(getLabel('A'));
+      const lB = esc(getLabel('B'));
+      const lV = esc(getLabel('V'));
+      const lM = esc(getLabel('M'));
+      const lN = esc(getLabel('N'));
+      const lP = esc(getLabel('P'));
+
+      let svgInner = '';
+      let bullets = [];
+
+      if (state.op === 'in_plane') {
+        const isEdge = state.baseMode === 'edge_AB';
+        const meta = currentSolidMeta();
+        const isObl = Boolean(state.isOblique && meta.canOblique);
+        svgInner = `
+          <polygon points="22,94 128,94 188,36 82,36" fill="rgba(59,130,246,0.10)" stroke="#3b82f6" stroke-width="1.3" stroke-dasharray="4 3"/>
+          <text x="172" y="48" fill="#60a5fa" font-size="11" font-weight="700">${lE}</text>
+          <polygon points="72,76 112,82 132,64 92,58" fill="rgba(225,29,72,0.12)" stroke="#f43f5e" stroke-width="1.5"/>
+          <circle cx="102" cy="70" r="3" fill="#34d399"/><text x="108" y="73" fill="#34d399" font-size="10.5" font-weight="700">${lS}</text>
+          <circle cx="72" cy="76" r="3" fill="#fbbf24"/><text x="58" y="86" fill="#fbbf24" font-size="10.5" font-weight="700">${lA}</text>
+          ${isEdge ? `<circle cx="112" cy="82" r="3" fill="#fbbf24"/><text x="114" y="92" fill="#fbbf24" font-size="10.5" font-weight="700">${lB}</text>` : ''}
+          ${isObl
+            ? `<line x1="102" y1="70" x2="146" y2="18" stroke="#e2e8f0" stroke-width="1.4" stroke-dasharray="3 2"/><circle cx="146" cy="18" r="3.2" fill="#f43f5e"/><text x="152" y="22" fill="#fda4af" font-size="11" font-weight="700">${lV}</text>`
+            : `<line x1="102" y1="70" x2="102" y2="20" stroke="#e2e8f0" stroke-width="1.4" stroke-dasharray="3 2"/><circle cx="102" cy="20" r="3" fill="#f43f5e"/><text x="108" y="25" fill="#fda4af" font-size="10.5" font-weight="700">${state.solid === 'kocka' ? 'a' : 'v'}</text>`
+          }
+        `;
+        bullets = [
+          state.planeMode === 'three_points'
+            ? `<strong>P, Q, R</strong> — tri tačke koje definišu ravninu osnove ${lE}.`
+            : `<strong>${lE}(ex, ey, ez)</strong> — odsječci ravnine na osama (ako je paralelna sa osom, upiši <code>inf</code>).`,
+          isEdge
+            ? `<strong>${lA}, ${lB}</strong> — dva susjedna vrha osnove u ravnini ${lE} (ostavi 1 koordinatu praznu ako u zadatku piše <code>-</code>).`
+            : `<strong>${lS}</strong> = središte osnove, <strong>${lA}</strong> = jedan vrh osnove u ravnini ${lE} (prazno = <code>-</code>).`,
+          isObl
+            ? `<strong>${lV}</strong> — koordinate vrha / gornjeg centra kosog tijela.`
+            : (state.solid === 'kocka' || state.solid === 'tetraedar' || state.solid === 'oktaedar'
+              ? `Visina se za ovo tijelo računa automatski iz osnove.`
+              : `<strong>v</strong> — visina tijela okomito na ravninu ${lE} (u mm).`)
+        ];
+      } else if (state.op === 'axis_sv') {
+        const isF = state.touchPlane === 'F';
+        svgInner = `
+          <line x1="16" y1="88" x2="204" y2="88" stroke="#64748b" stroke-width="1.4"/>
+          <text x="184" y="83" fill="#94a3b8" font-size="10" font-weight="700">${isF ? 'F (y=0)' : 'H (z=0)'}</text>
+          <polygon points="56,88 94,88 106,68 78,56 48,68" fill="rgba(59,130,246,0.14)" stroke="#60a5fa" stroke-width="1.4"/>
+          <line x1="77" y1="73" x2="142" y2="20" stroke="#f43f5e" stroke-width="1.8"/>
+          <circle cx="77" cy="73" r="3.2" fill="#34d399"/><text x="64" y="75" fill="#34d399" font-size="11" font-weight="700">${lS}</text>
+          <circle cx="142" cy="20" r="3.2" fill="#f43f5e"/><text x="148" y="24" fill="#fda4af" font-size="11" font-weight="700">${lV}</text>
+          <text x="108" y="42" fill="#cbd5e1" font-size="10">osa ${lS}${lV}</text>
+        `;
+        bullets = [
+          `<strong>${lS}</strong> — središte donje osnove (sve 3 koordinate).`,
+          `<strong>${lV}</strong> — ${state.solid === 'prizma' ? 'središte gornje osnove' : 'vrh piramide'} (sve 3 koordinate).`,
+          `Osnova je automatski okomita na ${lS}${lV} i ${state.touchMode === 'vertex' ? 'jednim vrhom' : 'jednim bridom'} dodiruje ${isF ? 'frontalnicu F' : 'horizontalnicu H'}.`
+        ];
+      } else if (state.op === 'edge_line') {
+        svgInner = `
+          <line x1="22" y1="88" x2="188" y2="54" stroke="#60a5fa" stroke-width="1.7"/>
+          <circle cx="48" cy="83" r="3" fill="#60a5fa"/><text x="42" y="98" fill="#93c5fd" font-size="10.5" font-weight="700">${lM}</text>
+          <circle cx="158" cy="60" r="3" fill="#60a5fa"/><text x="155" y="75" fill="#93c5fd" font-size="10.5" font-weight="700">${lN}</text>
+          <line x1="76" y1="77" x2="128" y2="66" stroke="#f43f5e" stroke-width="2.6"/>
+          <polygon points="76,77 128,66 94,28" fill="rgba(225,29,72,0.14)" stroke="#f43f5e" stroke-width="1.4"/>
+          <circle cx="94" cy="28" r="3.4" fill="#fbbf24"/><text x="102" y="30" fill="#fbbf24" font-size="11" font-weight="700">${lA}</text>
+          <text x="172" y="50" fill="#60a5fa" font-size="10.5" font-weight="700">p</text>
+        `;
+        bullets = [
+          `<strong>${lM}, ${lN}</strong> — dvije zadane tačke pravca p(${lM},${lN}) na kojem leži jedan brid osnove.`,
+          `<strong>${lA}</strong> — zadani suprotni/susjedni vrh (unesi sve 3 koordinate; ako je na frontalnici, y = 0).`
+        ];
+      } else if (state.op === 'cone_cyl') {
+        const isCyl = state.solid === 'valjak';
+        const isObl = Boolean(state.isOblique);
+        svgInner = `
+          <ellipse cx="96" cy="78" rx="44" ry="15" fill="rgba(59,130,246,0.14)" stroke="#60a5fa" stroke-width="1.6"/>
+          <line x1="96" y1="78" x2="140" y2="78" stroke="#fbbf24" stroke-width="1.4"/><text x="114" y="74" fill="#fbbf24" font-size="10.5" font-weight="700">r</text>
+          <circle cx="96" cy="78" r="3" fill="#34d399"/><text x="82" y="82" fill="#34d399" font-size="10.5" font-weight="700">${lS}</text>
+          ${isCyl
+            ? `<ellipse cx="${isObl ? 124 : 96}" cy="26" rx="44" ry="15" fill="rgba(225,29,72,0.10)" stroke="#f43f5e" stroke-width="1.5"/>
+               <line x1="52" y1="78" x2="${isObl ? 80 : 52}" y2="26" stroke="#f43f5e" stroke-width="1.4"/>
+               <line x1="140" y1="78" x2="${isObl ? 168 : 140}" y2="26" stroke="#f43f5e" stroke-width="1.4"/>
+               <circle cx="${isObl ? 124 : 96}" cy="26" r="3" fill="#f43f5e"/><text x="${isObl ? 131 : 103}" y="29" fill="#fda4af" font-size="10.5" font-weight="700">${lV}</text>`
+            : `<line x1="52" y1="78" x2="${isObl ? 132 : 96}" y2="18" stroke="#f43f5e" stroke-width="1.5"/>
+               <line x1="140" y1="78" x2="${isObl ? 132 : 96}" y2="18" stroke="#f43f5e" stroke-width="1.5"/>
+               <circle cx="${isObl ? 132 : 96}" cy="18" r="3.2" fill="#f43f5e"/><text x="${isObl ? 138 : 103}" y="22" fill="#fda4af" font-size="10.5" font-weight="700">${lV}</text>`
+          }
+        `;
+        bullets = [
+          `<strong>${lE}</strong> — ravnina donje osnove (odsječci ili 3 tačke).`,
+          `<strong>r</strong> — poluprečnik kružne osnove u mm.`,
+          isObl
+            ? `<strong>${lS}</strong> (u ravnini ${lE}) i <strong>${lV}</strong> (${isCyl ? 'središte gornje osnove' : 'vrh kosog konusa'}).`
+            : (isCyl && state.cylMode === 'top_V'
+              ? `<strong>${lV}</strong> — središte gornje osnove (donji centar ${lS} i visina v se računaju okomito na ${lE}).`
+              : `<strong>${lS}</strong> (u ravnini ${lE}, jedna koordinata može biti prazna) i visina <strong>v</strong>.`)
+        ];
+      } else if (state.op === 'rot_f' || state.op === 'rot_h') {
+        const isH = state.op === 'rot_h';
+        svgInner = `
+          <line x1="20" y1="62" x2="200" y2="62" stroke="#475569" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <text x="190" y="57" fill="#64748b" font-size="10">x</text>
+          <polygon points="36,52 72,52 72,22 36,22" fill="rgba(59,130,246,0.14)" stroke="#60a5fa" stroke-width="1.5"/>
+          <text x="46" y="41" fill="#93c5fd" font-size="10" font-weight="700">A..D</text>
+          <line x1="158" y1="54" x2="104" y2="16" stroke="#34d399" stroke-width="1.8"/>
+          <circle cx="158" cy="54" r="3" fill="#34d399"/><text x="163" y="58" fill="#34d399" font-size="10.5" font-weight="700">${lM}</text>
+          <text x="108" y="15" fill="#34d399" font-size="10" font-weight="700">${isH ? "h'" : "f''"} (α°)</text>
+          <line x1="88" y1="86" x2="148" y2="44" stroke="#f43f5e" stroke-width="1.5" stroke-dasharray="5 2"/>
+          <circle cx="96" cy="80" r="3" fill="#fbbf24"/><text x="80" y="96" fill="#fbbf24" font-size="10.5" font-weight="700">${lN} (${isH ? '1×3' : '2×3'})</text>
+          <path d="M 152 24 A 14 14 0 0 1 174 36" fill="none" stroke="#f43f5e" stroke-width="1.6"/>
+          <text x="174" y="28" fill="#fda4af" font-size="10.5" font-weight="700">φ°</text>
+        `;
+        bullets = [
+          `<strong>A, B, C…</strong> — vrhovi tijela u 1. i 2. projekciji (za 4-stranu osnovu D može ostati prazno).`,
+          `<strong>${lM}</strong> — tačka kroz koju prolazi osa rotacije (${isH ? 'horizontala h' : 'frontala f'}).`,
+          `<strong>${lN}</strong> — tačka kroz koju ide ravan transformacije (${isH ? '1×3' : '2×3'}).`,
+          `<strong>φ°</strong> = ugao rotacije (npr. <code>-120</code>), <strong>nagib°</strong> = ugao ose ${isH ? 'h' : 'f'} (npr. <code>-60</code>).`
+        ];
+      } else {
+        const isMNP = state.op === 'double_mnp';
+        const isSingle = state.op === 'single_t';
+        svgInner = `
+          <polygon points="24,66 64,66 64,34 24,34" fill="rgba(59,130,246,0.14)" stroke="#60a5fa" stroke-width="1.5"/>
+          <text x="32" y="54" fill="#93c5fd" font-size="10" font-weight="700">Tijelo</text>
+          <line x1="78" y1="86" x2="122" y2="18" stroke="#f43f5e" stroke-width="1.6" stroke-dasharray="5 2"/>
+          <circle cx="88" cy="70" r="3" fill="#34d399"/><text x="68" y="82" fill="#34d399" font-size="10.5" font-weight="700">${lM}</text>
+          <text x="114" y="16" fill="#fda4af" font-size="10" font-weight="700">2×3 (R⊥F)</text>
+          ${!isSingle ? `
+            <line x1="126" y1="30" x2="194" y2="76" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="5 2"/>
+            <circle cx="144" cy="42" r="3" fill="#fbbf24"/><text x="148" y="38" fill="#fbbf24" font-size="10.5" font-weight="700">${lN}</text>
+            ${isMNP ? `<circle cx="182" cy="68" r="3" fill="#fbbf24"/><text x="184" y="63" fill="#fbbf24" font-size="10.5" font-weight="700">${lP}</text>` : ''}
+            <text x="148" y="88" fill="#fbbf24" font-size="10" font-weight="700">3×4 (Q⊥R)</text>
+          ` : ''}
+        `;
+        bullets = [
+          `<strong>A, B, C…</strong> — vrhovi tijela (ako je 4-strana osnova, D se računa sam ako ga ostaviš praznog; dodatne vrhove otvori ispod).`,
+          isMNP
+            ? `<strong>${lM}, ${lN}</strong> definišu 1. ravan transformacije R⊥F (2×3), a <strong>${lN}, ${lP}</strong> drugu ravan Q⊥R (3×4).`
+            : (isSingle
+              ? (state.singleMode === 'planes_MN'
+                ? `<strong>${lM}, ${lN}</strong> — dvije tačke kroz koje ide osa transformacije 2×3.`
+                : `<strong>${lM}</strong> + ugao <strong>xs''</strong> — osa 2×3 prolazi kroz ${lM}'' pod uglom xs''.`)
+              : `<strong>${lM}</strong> = 1. ravan (R⊥F), <strong>${lN}</strong> = 2. ravan (Q⊥R), <strong>xs''</strong> i <strong>-xs'</strong> = uglovi pravca pogleda s.`)
+        ];
+      }
+
+      return `
+        <div class="wiz-guide-card">
+          <div class="wiz-guide-visual">
+            <svg viewBox="0 0 220 104" class="wiz-guide-svg" aria-hidden="true">${svgInner}</svg>
+          </div>
+          <div class="wiz-guide-text">
+            <div class="wiz-guide-title">Šta znači koje polje:</div>
+            <ul class="wiz-guide-list">${bullets.map(b => `<li>${b}</li>`).join('')}</ul>
+          </div>
+        </div>
+      `;
+    }
+
+    // Readable exam-style comparison preview so user can verify every number against their paper!
+    function buildExamSummaryHTML(parsed) {
+      const fNum = v => (v === null || v === undefined || Number.isNaN(v) ? '—' : (v === Infinity ? '∞' : v));
+      const fmtPt = (key, pt) => `${esc(getLabel(key))}(${fNum(pt.x)}, ${fNum(pt.y)}, ${fNum(pt.z)})`;
+
+      const chips = [];
+      if (parsed.origin) {
+        chips.push(`<span class="pchip pchip-origin"><strong>O</strong>(${fNum(parsed.origin.ox)}, ${fNum(parsed.origin.oy)})</span>`);
+      }
+      if (parsed.planeE && (state.op === 'in_plane' || state.op === 'cone_cyl')) {
+        const fE = v => (v === null || v === undefined || Number.isNaN(v) ? '—' : (v === Infinity ? '∞' : (Math.round(v * 10) / 10)));
+        chips.push(`<span class="pchip pchip-plane"><strong>${esc(getLabel('E'))}</strong>(${fE(parsed.planeE.ex)}, ${fE(parsed.planeE.ey)}, ${fE(parsed.planeE.ez)})</span>`);
+      }
+      Object.keys(parsed.points || {}).forEach(k => {
+        chips.push(`<span class="pchip">${fmtPt(k, parsed.points[k])}</span>`);
+      });
+      if (parsed.r !== undefined && parsed.r !== null) chips.push(`<span class="pchip"><strong>r</strong> = ${parsed.r} mm</span>`);
+      const usesV =
+        (state.op === 'in_plane' && !parsed.isOblique && (state.solid === 'prizma' || state.solid === 'piramida' || state.solid === 'zarubljena_piramida')) ||
+        (state.op === 'edge_line' && (state.solid === 'prizma' || state.solid === 'piramida')) ||
+        (state.op === 'cone_cyl' && !parsed.isOblique && !(state.solid === 'valjak' && state.cylMode === 'top_V')) ||
+        (!['in_plane', 'axis_sv', 'edge_line', 'cone_cyl'].includes(state.op) && (state.solid === 'prizma' || state.solid === 'piramida'));
+      if (usesV && parsed.v !== undefined && parsed.v !== null) chips.push(`<span class="pchip"><strong>v</strong> = ${parsed.v} mm</span>`);
+      if (parsed.rotAngle !== undefined && parsed.rotAngle !== null) chips.push(`<span class="pchip"><strong>φ</strong> = ${parsed.rotAngle}°</span>`);
+      if (parsed.axisAngle !== undefined && parsed.axisAngle !== null) chips.push(`<span class="pchip"><strong>${state.op === 'rot_h' ? 'h' : 'f'}</strong> = ${parsed.axisAngle}°</span>`);
+      if (parsed.xs2 !== undefined && parsed.xs2 !== null) chips.push(`<span class="pchip"><strong>${parsed.xs2Neg ? "-xs''" : "xs''"}</strong> = ${parsed.xs2}°</span>`);
+      if (parsed.xs1 !== undefined && parsed.xs1 !== null) chips.push(`<span class="pchip"><strong>${parsed.xs1Neg ? "-xs'" : "xs'"}</strong> = ${parsed.xs1}°</span>`);
+
+      const genMap = {
+        kocka: 'kocke', heksaedar: 'heksaedra (kocke)', prizma: 'prizme', piramida: 'piramide',
+        zarubljena_piramida: 'zarubljene piramide', tetraedar: 'tetraedra', oktaedar: 'oktaedra',
+        konus: 'konusa', valjak: 'valjka'
+      };
+      const sGen = genMap[state.solid] || currentSolidMeta().label.toLowerCase();
+      let sentence = '';
+      const nPrefix = currentSolidMeta().hasSides ? `${state.nSides}-strane ` : '';
+      if (state.op === 'in_plane') {
+        const modeTxt = state.baseMode === 'edge_AB'
+          ? `sa bridom ${esc(getLabel('A'))}${esc(getLabel('B'))}`
+          : `sa središtem ${esc(getLabel('S'))} i vrhom ${esc(getLabel('A'))}`;
+        sentence = `Nacrtati projekcije ${parsed.isOblique ? 'kose ' : ''}${nPrefix}${sGen} u ravnini ${esc(getLabel('E'))} ${modeTxt}${usesV && parsed.v ? `, visine v=${parsed.v} mm` : ''}.`;
+      } else if (state.op === 'axis_sv') {
+        sentence = `Nacrtati projekcije pravilne ${nPrefix}${sGen} sa osom ${esc(getLabel('S'))}${esc(getLabel('V'))}, koja ${state.touchMode === 'vertex' ? 'vrhom' : 'bridom'} dodiruje ${state.touchPlane === 'F' ? 'frontalnicu F' : 'horizontalnicu H'}.`;
+      } else if (state.op === 'edge_line') {
+        sentence = `Nacrtati projekcije ${nPrefix}${sGen} kome jedan brid leži na pravcu p(${esc(getLabel('M'))},${esc(getLabel('N'))}), a vrh je ${esc(getLabel('A'))}.`;
+      } else if (state.op === 'cone_cyl') {
+        sentence = `Nacrtati projekcije ${parsed.isOblique ? 'kosog ' : 'uspravnog '}${sGen} (r=${fNum(parsed.r)} mm) u ravnini ${esc(getLabel('E'))}.`;
+      } else if (state.op === 'rot_f' || state.op === 'rot_h') {
+        sentence = `Rotirati tijelo (${nPrefix}${sGen}) za φ=${fNum(parsed.rotAngle)}° oko ${state.op === 'rot_h' ? 'horizontale h' : 'frontale f'} tačke ${esc(getLabel('M'))} (nagib ${fNum(parsed.axisAngle)}°), ravan kroz ${esc(getLabel('N'))}.`;
+      } else if (state.op === 'double_mnp') {
+        sentence = `Dvije transformacije ${nPrefix}${sGen}: R⊥F kroz ${esc(getLabel('M'))},${esc(getLabel('N'))} i Q⊥R kroz ${esc(getLabel('N'))},${esc(getLabel('P'))}.`;
+      } else if (state.op === 'single_t') {
+        sentence = `Jedna transformacija ${nPrefix}${sGen} u 3. projekciju preko tačke ${esc(getLabel('M'))}.`;
+      } else {
+        sentence = `Dvije transformacije ${nPrefix}${sGen} u pravcu s (R⊥F kroz ${esc(getLabel('M'))}, Q⊥R kroz ${esc(getLabel('N'))}).`;
+      }
+
+      return `
+        <div class="wiz-exam-echo">
+          <div class="wiz-echo-head">
+            <span>Uporedi sa svojim zadatkom</span>
+            <span class="wiz-data-badge${state.isExample ? ' is-ex' : ''}">${state.isExample ? 'Primjer brojeva' : 'Tvoji brojevi'}</span>
+          </div>
+          <p class="wiz-echo-sentence">${sentence}</p>
+          <div class="preview-chips">${chips.join('')}</div>
+        </div>
+      `;
+    }
 
     function currentSolidList() {
       return SOLIDS_BY_OP[state.op] || SOLIDS_BY_OP.in_plane;
@@ -363,6 +594,7 @@ window.KGWizard = (function () {
       }
 
       state.data = d;
+      state.isExample = false;
       if (containerEl) render();
       return true;
     }
@@ -713,6 +945,7 @@ window.KGWizard = (function () {
             <span class="pp-status">${badge}</span>
             <span class="pp-label">${esc(parsed.label)}</span>
           </div>
+          ${buildExamSummaryHTML(parsed)}
           ${msgs.length ? `<div class="pp-msgs">${msgs.join('')}</div>` : ''}
         `;
       }
@@ -879,9 +1112,10 @@ window.KGWizard = (function () {
             <span class="wiz-step-head">3. Koordinate i brojevi</span>
             <div class="editor-quick-actions">
               <button type="button" id="wiz-btn-example" class="btn-chip">Primjer</button>
-              <button type="button" id="wiz-btn-reset" class="btn-chip btn-chip-muted">Očisti</button>
+              <button type="button" id="wiz-btn-reset" class="btn-chip btn-chip-muted">Isprazni</button>
             </div>
           </div>
+          ${renderGuideCard()}
           <p class="wiz-tip">Klikni slovo tačke (lijevo) ako profesor koristi drugu oznaku. Prazno polje = <code>-</code> (automatski račun).</p>
 
           <div class="wiz-pt-row wiz-origin-row">
@@ -930,6 +1164,7 @@ window.KGWizard = (function () {
         btn.addEventListener('click', () => {
           state.op = btn.dataset.op;
           state.isOblique = false;
+          state.isExample = true;
           const validSolids = currentSolidList();
           if (!validSolids.some(s => s.id === state.solid)) state.solid = validSolids[0].id;
           state.data = makeExampleData(state);
@@ -941,6 +1176,7 @@ window.KGWizard = (function () {
         btn.addEventListener('click', () => {
           state.solid = btn.dataset.solid;
           state.isOblique = false;
+          state.isExample = true;
           state.data = makeExampleData(state);
           render();
         });
@@ -1031,6 +1267,7 @@ window.KGWizard = (function () {
       const btnExample = containerEl.querySelector('#wiz-btn-example');
       if (btnExample) {
         btnExample.addEventListener('click', () => {
+          state.isExample = true;
           state.data = makeExampleData(state);
           render();
         });
@@ -1039,6 +1276,7 @@ window.KGWizard = (function () {
       const btnReset = containerEl.querySelector('#wiz-btn-reset');
       if (btnReset) {
         btnReset.addEventListener('click', () => {
+          state.isExample = false;
           state.data.planeE = { ex: '', ey: '', ez: '' };
           Object.keys(state.data.points).forEach(k => { state.data.points[k] = { x: '', y: '', z: '' }; });
           state.data.scalars.v = '';
@@ -1049,6 +1287,7 @@ window.KGWizard = (function () {
 
       containerEl.querySelectorAll('[data-origin]').forEach(inp => {
         inp.addEventListener('input', () => {
+          state.isExample = false;
           state.data.origin[inp.dataset.origin] = inp.value;
           updateStatusOnly();
         });
@@ -1056,6 +1295,7 @@ window.KGWizard = (function () {
 
       containerEl.querySelectorAll('[data-plane]').forEach(inp => {
         inp.addEventListener('input', () => {
+          state.isExample = false;
           state.data.planeE[inp.dataset.plane] = inp.value;
           updateStatusOnly();
         });
@@ -1063,6 +1303,7 @@ window.KGWizard = (function () {
 
       containerEl.querySelectorAll('[data-plpt]').forEach(inp => {
         inp.addEventListener('input', () => {
+          state.isExample = false;
           const k = inp.dataset.plpt;
           if (!state.data.planePts[k]) state.data.planePts[k] = { x: '', y: '', z: '' };
           state.data.planePts[k][inp.dataset.axis] = inp.value;
@@ -1072,6 +1313,7 @@ window.KGWizard = (function () {
 
       containerEl.querySelectorAll('[data-pt]').forEach(inp => {
         inp.addEventListener('input', () => {
+          state.isExample = false;
           const pt = ensurePoint(inp.dataset.pt);
           pt[inp.dataset.axis] = inp.value;
           updateStatusOnly();
@@ -1080,6 +1322,7 @@ window.KGWizard = (function () {
 
       containerEl.querySelectorAll('[data-lbl-key]').forEach(inp => {
         inp.addEventListener('input', () => {
+          state.isExample = false;
           const k = inp.dataset.lblKey;
           const v = inp.value.trim();
           if (v && v !== k) state.data.labels[k] = v;
@@ -1090,6 +1333,7 @@ window.KGWizard = (function () {
 
       containerEl.querySelectorAll('[data-scalar]').forEach(inp => {
         inp.addEventListener('input', () => {
+          state.isExample = false;
           state.data.scalars[inp.dataset.scalar] = inp.value;
           updateStatusOnly();
         });

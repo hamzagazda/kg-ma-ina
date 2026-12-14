@@ -608,6 +608,102 @@ input, textarea {
   border-radius: 4px;
 }
 
+/* Visual Guide Card (Mini SVG Schematic + Plain Explanations) */
+.wiz-guide-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--bg);
+  border: 1px solid rgba(59, 130, 246, 0.28);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.wiz-guide-visual {
+  width: 100%;
+  background: #0d1320;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 4px 6px;
+  display: flex;
+  justify-content: center;
+}
+.wiz-guide-svg {
+  width: 100%;
+  max-width: 240px;
+  height: auto;
+  display: block;
+}
+.wiz-guide-title {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #93c5fd;
+  margin-bottom: 4px;
+}
+.wiz-guide-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--text-soft);
+  line-height: 1.4;
+}
+.wiz-guide-list strong { color: #ffffff; }
+.wiz-guide-list code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: #93c5fd;
+  background: var(--panel);
+  padding: 0 4px;
+  border-radius: 4px;
+}
+
+/* Live Exam-Text Comparison Preview */
+.wiz-exam-echo {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.wiz-echo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.wiz-data-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.wiz-data-badge.is-ex {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+}
+.wiz-echo-sentence {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.pchip-plane {
+  border-color: rgba(16, 185, 129, 0.42);
+  color: #a7f3d0;
+}
+
 .wiz-pt-row {
   background: var(--bg);
   border: 1px solid var(--border);
