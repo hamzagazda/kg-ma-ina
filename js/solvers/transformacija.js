@@ -196,13 +196,21 @@ window.KGSolverTransformacija = (function () {
       sb.addMongePoint('Ravan transformacije Q⊥R', lP, P, true);
       const footN = G.footOnLine2(monge.F(N), axis23A, axis23B);
       const N3 = G.add2(footN, G.scale2(n23, N.y));
-      sb.addLine('Ravan transformacije Q⊥R', `Prenesi tačku ${lN} u 3. projekciju (${lN}''')`, `Povuci okomicu iz ${lN}'' na 2×3 i nanesi y(${lN}) = ${G.fmt(N.y)} mm.`, monge.F(N), N3, 'construction');
-      sb.addPoint('Ravan transformacije Q⊥R', `Označi ${lN}'''`, `Treća projekcija tačke ${lN}.`, N3, `${lN}'''`);
+      sb.addLine('Ravan transformacije Q⊥R', `Okomica iz ${lN}'' na osu 2×3`, `Postavi trokut pod 90° na 2×3 kroz ${lN}'' i produži preko ose.`, monge.F(N), N3, 'construction', '', {
+        tool: 'setsquare', perp: { at: footN, a: axis23A, b: axis23B, label: '⊥ 2×3' }
+      });
+      sb.addPoint('Ravan transformacije Q⊥R', `Prenesi y(${lN}) = ${G.fmt(N.y)} mm šestarom → ${lN}'''`, `Uzmi šestarom y(${lN}) = ${G.fmt(N.y)} mm iz 1. projekcije (od x-ose do ${lN}') i prenesi od 2×3 → ${lN}'''.`, N3, `${lN}'''`, 'point', Math.abs(N.y) > 0.3 ? {
+        measure: { a: monge.X(N.x), b: monge.H(N), label: `UZMI y=${G.fmt(Math.abs(N.y))} mm`, tool: 'compass', to: N3, destA: footN, destB: N3 }
+      } : null);
 
       const footP = G.footOnLine2(monge.F(P), axis23A, axis23B);
       const P3 = G.add2(footP, G.scale2(n23, P.y));
-      sb.addLine('Ravan transformacije Q⊥R', `Prenesi tačku ${lP} u 3. projekciju (${lP}''')`, `Povuci okomicu iz ${lP}'' na 2×3 i nanesi y(${lP}) = ${G.fmt(P.y)} mm.`, monge.F(P), P3, 'construction');
-      sb.addPoint('Ravan transformacije Q⊥R', `Označi ${lP}'''`, `Treća projekcija tačke ${lP}.`, P3, `${lP}'''`);
+      sb.addLine('Ravan transformacije Q⊥R', `Okomica iz ${lP}'' na osu 2×3`, `Postavi trokut pod 90° na 2×3 kroz ${lP}'' i produži preko ose.`, monge.F(P), P3, 'construction', '', {
+        tool: 'setsquare', perp: { at: footP, a: axis23A, b: axis23B, label: '⊥ 2×3' }
+      });
+      sb.addPoint('Ravan transformacije Q⊥R', `Prenesi y(${lP}) = ${G.fmt(P.y)} mm šestarom → ${lP}'''`, `Uzmi šestarom y(${lP}) = ${G.fmt(P.y)} mm iz 1. projekcije (od x-ose do ${lP}') i prenesi od 2×3 → ${lP}'''.`, P3, `${lP}'''`, 'point', Math.abs(P.y) > 0.3 ? {
+        measure: { a: monge.X(P.x), b: monge.H(P), label: `UZMI y=${G.fmt(Math.abs(P.y))} mm`, tool: 'compass', to: P3, destA: footP, destB: P3 }
+      } : null);
 
       if (G.dist2(N3, P3) < 1e-3) {
         throw new Error(`Treće projekcije ${lN}''' i ${lP}''' se poklapaju — osa 3×4 nije definisana.`);
@@ -235,29 +243,38 @@ window.KGSolverTransformacija = (function () {
         S03 = G.add2(G.footOnLine2(S1f, axis23A, axis23B), G.scale2(n23, y1));
       }
 
-      sb.addLine(
-        'Ravan transformacije Q⊥R',
-        `Prenesi tačku ${lM} sa pravca s u 3. projekciju`,
-        `Iz ${lM}'' povuci okomicu na 2×3 i nanesi udaljenost do s' (${G.fmt(Math.abs(yS_at_M))} mm) -> dobijaš ${lM}'''.`,
-        Mf, M3, 'construction'
-      );
-      sb.addPoint('Ravan transformacije Q⊥R', `Označi ${lM}'''`, `Treća projekcija tačke ${lM} pravca s.`, M3, `${lM}'''`);
-
       const Nf = monge.F(N);
-      const N3 = G.add2(G.footOnLine2(Nf, axis23A, axis23B), G.scale2(n23, N.y));
+      const footM23 = G.footOnLine2(Mf, axis23A, axis23B);
+      const footN23 = G.footOnLine2(Nf, axis23A, axis23B);
+      const mSonH = { x: monge.x0 + M.x, y: monge.y0 + yS_at_M };
       sb.addLine(
         'Ravan transformacije Q⊥R',
-        `Prenesi tačku ${lN} u 3. projekciju (${lN}''')`,
-        `Iz ${lN}'' povuci okomicu na 2×3 i nanesi y(${lN}) = ${G.fmt(N.y)} mm -> dobijaš ${lN}'''.`,
-        Nf, N3, 'construction'
+        `Okomica iz ${lM}'' na osu 2×3 → ${lM}'''`,
+        `Iz ${lM}'' postavi trokut pod 90° na 2×3 i šestarom prenesi udaljenost od x-ose do s' (${G.fmt(Math.abs(yS_at_M))} mm) → ${lM}'''.`,
+        Mf, M3, 'construction', '',
+        { tool: 'setsquare', perp: { at: footM23, a: axis23A, b: axis23B, label: '⊥ 2×3' } }
       );
-      sb.addPoint('Ravan transformacije Q⊥R', `Označi ${lN}'''`, `Treća projekcija tačke ${lN} kroz koju prolazi osa 3×4.`, N3, `${lN}'''`);
+      sb.addPoint('Ravan transformacije Q⊥R', `Prenesi y(s') = ${G.fmt(Math.abs(yS_at_M))} mm → ${lM}'''`, `Treća projekcija tačke ${lM} pravca s.`, M3, `${lM}'''`, 'point', Math.abs(yS_at_M) > 0.3 ? {
+        measure: { a: monge.X(M.x), b: mSonH, label: `UZMI y=${G.fmt(Math.abs(yS_at_M))} mm`, tool: 'compass', to: M3, destA: footM23, destB: M3 }
+      } : null);
+
+      const N3 = G.add2(footN23, G.scale2(n23, N.y));
+      sb.addLine(
+        'Ravan transformacije Q⊥R',
+        `Okomica iz ${lN}'' na osu 2×3 → ${lN}'''`,
+        `Iz ${lN}'' postavi trokut pod 90° na 2×3 i produži preko ose.`,
+        Nf, N3, 'construction', '',
+        { tool: 'setsquare', perp: { at: footN23, a: axis23A, b: axis23B, label: '⊥ 2×3' } }
+      );
+      sb.addPoint('Ravan transformacije Q⊥R', `Prenesi y(${lN}) = ${G.fmt(N.y)} mm šestarom → ${lN}'''`, `Uzmi šestarom y(${lN}) iz 1. projekcije (od x-ose do ${lN}') i nanesi od 2×3 → ${lN}'''.`, N3, `${lN}'''`, 'point', Math.abs(N.y) > 0.3 ? {
+        measure: { a: monge.X(N.x), b: monge.H(N), label: `UZMI y=${G.fmt(Math.abs(N.y))} mm`, tool: 'compass', to: N3, destA: footN23, destB: N3 }
+      } : null);
 
       sb.addLine(
         'Ravan transformacije Q⊥R',
         `Spoji ${lM}''' sa presjekom na 2×3 -> pravac s'''`,
         `Pravac s''' predstavlja pravu veličinu i pravac pogleda u 3. projekciji.`,
-        M3, S03, 'trace', "s'''"
+        M3, S03, 'trace', "s'''", { tool: 'ruler' }
       );
 
       const s3Dir = G.norm2(G.sub2(S03, M3));
@@ -267,8 +284,9 @@ window.KGSolverTransformacija = (function () {
       sb.addLine(
         'Ravan transformacije Q⊥R',
         `Povuci osu 3×4 kroz ${lN}''' okomito na s'''`,
-        `Kroz ${lN}''' povuci osu druge transformacije 3×4 okomito na pravac pogleda s''' (ravan Q ⊥ R).`,
-        axis34A, axis34B, 'axis', '3×4'
+        `Postavi trokut pod 90° na s''' i kroz ${lN}''' povuci osu druge transformacije 3×4 (ravan Q ⊥ R).`,
+        axis34A, axis34B, 'axis', '3×4',
+        { tool: 'setsquare', perp: { at: G.footOnLine2(N3, M3, S03), a: M3, b: S03, label: "⊥ s'''" } }
       );
     }
 
@@ -449,9 +467,10 @@ window.KGSolverTransformacija = (function () {
     const M3 = G.add2(footM, G.scale2(n23, M.y));
     sb.addPoint(
       'Rotacija u 3. projekciji',
-      "Označi tačku M''' (centar rotacije)",
-      `Na produžetku f'' preko ose 2×3 odmjeri y(M) = ${G.fmt(M.y)} mm -> tačka M''' je centar rotacije.`,
-      M3, "M'''", 'origin'
+      `Prenesi y(M) = ${G.fmt(M.y)} mm šestarom → M''' (centar rotacije)`,
+      `Uzmi šestarom y(M) = ${G.fmt(M.y)} mm iz 1. projekcije (od x-ose do M'), zabodi na 2×3 i prenesi duž produžetka f'' → M''' je centar rotacije.`,
+      M3, "M'''", 'origin',
+      Math.abs(M.y) > 0.3 ? { measure: { a: monge.X(M.x), b: Mh, label: `UZMI y=${G.fmt(Math.abs(M.y))} mm`, tool: 'compass', to: M3, destA: footM, destB: M3 } } : null
     );
 
     // 6. Rotacija svih tačaka oko M''' za ugao rotAngleDeg (u SVG je +ugao u smjeru kazaljke na satu,
@@ -640,8 +659,9 @@ window.KGSolverTransformacija = (function () {
     sb.addLine(
       'Ravan transformacije 1×3',
       "Povuci osu 1×3 kroz N' okomito na h'",
-      `Kroz N' povuci osu 1×3 okomito na horizontalu h' tako da se h u 3. projekciji preslika u tačku M'''.`,
-      axisA, axisB, 'axis', '1×3'
+      `Postavi trokut pod 90° na horizontalu h' i kroz N' povuci osu 1×3 tako da se h u 3. projekciji preslika u tačku M'''.`,
+      axisA, axisB, 'axis', '1×3',
+      { tool: 'setsquare', perp: { at: G.footOnLine2(Nh, Mh, h1End), a: Mh, b: h1End, label: "⊥ h'" } }
     );
 
     const n13 = hDir2D;   // smjer nanošenja visina z
@@ -649,20 +669,24 @@ window.KGSolverTransformacija = (function () {
     const pts3 = [];
     verts.forEach((v, i) => {
       const pH = ptsH[i];
+      const pF = ptsF[i];
+      const pX = monge.X(v.x);
       const foot = G.footOnLine2(pH, axisA, axisB);
       const p3 = G.add2(foot, G.scale2(n13, v.z));
       pts3.push(p3);
       sb.addLine(
         '3. projekcija (prije rotacije)',
         `Okomica iz ${names[i]}' na osu 1×3`,
-        `Iz ${names[i]}' povuci okomicu na 1×3 (paralelno sa h') i nanesi visinu z(${names[i]}) = ${G.fmt(v.z)} mm.`,
-        pH, p3, 'construction'
+        `Postavi trokut pod 90° na 1×3 kroz ${names[i]}' (paralelno sa h') i produži preko ose.`,
+        pH, p3, 'construction', '',
+        { tool: 'setsquare', perp: { at: foot, a: axisA, b: axisB, label: '⊥ 1×3' } }
       );
       sb.addPoint(
         '3. projekcija (prije rotacije)',
-        `Označi tačku ${names[i]}'''`,
-        `Treća projekcija vrha ${names[i]} na udaljenosti z = ${G.fmt(v.z)} mm od ose 1×3.`,
-        p3, `${names[i]}'''`
+        `Prenesi z(${names[i]}) = ${G.fmt(v.z)} mm šestarom → ${names[i]}'''`,
+        `Uzmi šestarom visinu z(${names[i]}) = ${G.fmt(v.z)} mm iz 2. projekcije (od x-ose do ${names[i]}''), zabodi na 1×3 i prenesi → ${names[i]}'''.`,
+        p3, `${names[i]}'''`, 'point',
+        Math.abs(v.z) > 0.3 ? { measure: { a: pX, b: pF, label: `UZMI z=${G.fmt(Math.abs(v.z))} mm`, tool: 'compass', to: p3, destA: foot, destB: p3 } } : null
       );
     });
 
@@ -673,9 +697,10 @@ window.KGSolverTransformacija = (function () {
     const M3 = G.add2(footM, G.scale2(n13, M.z));
     sb.addPoint(
       'Rotacija u 3. projekciji',
-      "Označi tačku M''' (centar rotacije)",
-      `Na produžetku h' preko ose 1×3 odmjeri z(M) = ${G.fmt(M.z)} mm -> tačka M''' je centar rotacije.`,
-      M3, "M'''", 'origin'
+      `Prenesi z(M) = ${G.fmt(M.z)} mm šestarom → M''' (centar rotacije)`,
+      `Uzmi šestarom z(M) = ${G.fmt(M.z)} mm iz 2. projekcije (od x-ose do M''), zabodi na 1×3 i prenesi duž produžetka h' → M''' je centar rotacije.`,
+      M3, "M'''", 'origin',
+      Math.abs(M.z) > 0.3 ? { measure: { a: monge.X(M.x), b: Mf, label: `UZMI z=${G.fmt(Math.abs(M.z))} mm`, tool: 'compass', to: M3, destA: footM, destB: M3 } } : null
     );
 
     // Dual rotacije oko frontale (ogledalo oko x-ose mijenja smjer okretanja)
@@ -717,17 +742,20 @@ window.KGSolverTransformacija = (function () {
     emitPolyhedronEdges(sb, 'Rotirana 3. projekcija', pts3Rot, names, "r'''", G.computeEdgeVisibility(vertsRot3D, faces, viewDir3));
 
     verts.forEach((v, i) => {
+      const foot3r = G.footOnLine2(pts3Rot[i], axisA, axisB);
       sb.addLine(
         'Rotirana 1. projekcija (H)',
         `Povuci paralelu sa 1×3 iz ${names[i]}'`,
-        `Kroz ${names[i]}' povuci tanku liniju paralelnu sa osom 1×3 (putanja tačke pri rotaciji oko horizontale h).`,
-        ptsH[i], ptsHRot[i], 'construction'
+        `Prisloni lenjir uz 1×3, klizni do ${names[i]}' i povuci tanku paralelu (putanja rotacije oko h).`,
+        ptsH[i], ptsHRot[i], 'construction', '',
+        { tool: 'ruler', parallel: { a: axisA, b: axisB, label: '∥ 1×3' } }
       );
       sb.addLine(
         'Rotirana 1. projekcija (H)',
         `Spusti okomicu iz ${names[i]}r''' na 1×3 do presjeka`,
-        `Iz ${names[i]}r''' povuci okomicu na osu 1×3 do presjeka sa paralelom iz ${names[i]}' -> dobijaš ${names[i]}r'.`,
-        pts3Rot[i], ptsHRot[i], 'construction'
+        `Iz ${names[i]}r''' postavi trokut pod 90° na 1×3 do presjeka sa paralelom iz ${names[i]}' → ${names[i]}r'.`,
+        pts3Rot[i], ptsHRot[i], 'construction', '',
+        { tool: 'setsquare', perp: { at: foot3r, a: axisA, b: axisB, label: '⊥ 1×3' } }
       );
       sb.addPoint(
         'Rotirana 1. projekcija (H)',
@@ -739,17 +767,22 @@ window.KGSolverTransformacija = (function () {
     emitPolyhedronEdges(sb, 'Rotirana 1. projekcija (H)', ptsHRot, names, "r'", G.computeEdgeVisibility(vertsRot3D, faces, { x: 0, y: 0, z: 1 }));
 
     verts.forEach((v, i) => {
+      const foot3r = G.footOnLine2(pts3Rot[i], axisA, axisB);
+      const pXr = { x: ptsHRot[i].x, y: monge.y0 };
+      const newZ = vertsRot3D[i].z;
       sb.addLine(
         'Rotirana 2. projekcija (F)',
-        `Spusti vertikalu iz ${names[i]}r' u 2. projekciju`,
-        `Iz ${names[i]}r' povuci vertikalu i od x-ose nanesi novu visinu z = ${G.fmt(vertsRot3D[i].z)} mm (izmjerenu od 1×3 do ${names[i]}r''').`,
-        ptsHRot[i], ptsFRot[i], 'construction'
+        `Podigni vertikalu iz ${names[i]}r' u 2. projekciju`,
+        `Iz ${names[i]}r' podigni okomicu (⊥ x) u 2. projekciju.`,
+        ptsHRot[i], ptsFRot[i], 'construction', '',
+        { tool: 'setsquare', perp: { at: pXr, a: { x: monge.x0 - 60, y: monge.y0 }, b: { x: monge.x0 + 60, y: monge.y0 }, label: '⊥ x' } }
       );
       sb.addPoint(
         'Rotirana 2. projekcija (F)',
-        `Označi tačku ${names[i]}r''`,
-        `Rotirana druga projekcija vrha ${names[i]}: x = ${G.fmt(vertsRot3D[i].x)} mm, z = ${G.fmt(vertsRot3D[i].z)} mm.`,
-        ptsFRot[i], `${names[i]}r''`
+        `Prenesi novo z = ${G.fmt(newZ)} mm šestarom → ${names[i]}r''`,
+        `Uzmi šestarom udaljenost od 1×3 do ${names[i]}r''' (${G.fmt(Math.abs(newZ))} mm), zabodi na x-osu iznad ${names[i]}r' i prenesi → ${names[i]}r''.`,
+        ptsFRot[i], `${names[i]}r''`, 'point',
+        Math.abs(newZ) > 0.3 ? { measure: { a: foot3r, b: pts3Rot[i], label: `UZMI z=${G.fmt(Math.abs(newZ))} mm`, tool: 'compass', to: ptsFRot[i], destA: pXr, destB: ptsFRot[i] } } : null
       );
     });
     emitPolyhedronEdges(sb, 'Rotirana 2. projekcija (F)', ptsFRot, names, "r''", G.computeEdgeVisibility(vertsRot3D, faces, { x: 0, y: 1, z: 0 }));

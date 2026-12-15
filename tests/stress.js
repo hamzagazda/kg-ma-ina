@@ -20,6 +20,7 @@ const files = [
   'js/geom.js',
   'js/solids.js',
   'js/stepBuilder.js',
+  'js/mongeConstructions.js',
   'js/presets.js',
   'js/parser.js',
   'js/solvers/transformacija.js',
@@ -84,6 +85,30 @@ function checkStepsValid(name, sol) {
     if (p.rx !== undefined && (p.rx < 0 || p.ry < 0)) throw new Error(`Negativne poluose elipse`);
     if (String(st.title).includes('NaN') || String(st.desc).includes('NaN')) {
       throw new Error(`NaN u tekstu koraka ${st.index}: ${st.title}`);
+    }
+    if (st.guide) {
+      const checkPt = (pt, label) => {
+        if (!pt) return;
+        if (typeof pt.x !== 'number' || typeof pt.y !== 'number' || !isFinite(pt.x) || !isFinite(pt.y)) {
+          throw new Error(`Neispravan guide.${label} u koraku ${st.index} (${st.title}): ${JSON.stringify(pt)}`);
+        }
+      };
+      if (st.guide.measure) {
+        checkPt(st.guide.measure.a, 'measure.a');
+        checkPt(st.guide.measure.b, 'measure.b');
+        checkPt(st.guide.measure.to, 'measure.to');
+        checkPt(st.guide.measure.destA, 'measure.destA');
+        checkPt(st.guide.measure.destB, 'measure.destB');
+      }
+      if (st.guide.parallel) {
+        checkPt(st.guide.parallel.a, 'parallel.a');
+        checkPt(st.guide.parallel.b, 'parallel.b');
+      }
+      if (st.guide.perp) {
+        checkPt(st.guide.perp.at, 'perp.at');
+        checkPt(st.guide.perp.a, 'perp.a');
+        checkPt(st.guide.perp.b, 'perp.b');
+      }
     }
   }
 }
@@ -660,6 +685,29 @@ testCase('Vizuelni vodiči (šestar/lenjir/prenos mjere) prisutni na Kocki na p(
     throw new Error('Transformacija v4-1 nema šestar transfer vodič');
   }
 });
+
+// Explicit step-by-step Monge audit: NO magic jumps on traces, piercing S, ellipses, or 2nd projections!
+const explicitChecks = [
+  ['rggf-k1', ['Pomoćna ravnina', 'Presječnica q', 'dodira T', 'poluprečnik r', 'Nagibni pravac'], 'Konus 1 (prodor S, dodir T, r, mala osa b)'],
+  ['rggf-k2', ['sutražnica', 'drugi trag', 'Pomoćna ravnina', 'Hipotenuza', 'Nagibni pravac'], 'Konus 2 (tragovi E⊥SV, prodor A, r, mala osa b)'],
+  ['rggf-c1', ['oboreni drugi trag', 'Šestarom iz (A)', 'Šestarom vrati', 'priklonicu', 'Sutražnica iz'], 'Kocka 1 ((eF), šestar a, vraćanje, priklonica, sutražnice)'],
+  ['v5-6', ['sutražnica', 'drugi trag', 'Šestarom vrati', 'Sutražnica iz'], 'Zadatak 5.6 (tragovi E⊥SV, vraćanje, sutražnice)'],
+  ['v5-2', ['Pomoćni pravac q', 'drugi trag', 'oboreni pravac (p)', 'Šestarom vrati', 'Sutražnica iz'], 'Zadatak 5.2 (E(p,A) iz q∥p, (p), vraćanje, sutražnice)'],
+  ['v5-11', ['Pomoćna ravnina', 'Presječnica q', 'Nagibni pravac'], 'Zadatak 5.11 (prodor S za valjak, mala osa b)']
+];
+for (const [id, mustContain, desc] of explicitChecks) {
+  testCase(`Korak-po-korak audit: ${desc}`, () => {
+    const p = Presets.find(x => x.id === id);
+    const parsed = Parser.parse(p.text);
+    const sol = runSolver(parsed);
+    const allTxt = sol.steps.map(s => `${s.phase} | ${s.title} | ${s.desc}`).join('\n');
+    for (const token of mustContain) {
+      if (!allTxt.includes(token)) {
+        throw new Error(`${id} ne sadrži eksplicitni korak "${token}" (ukupno ${sol.steps.length} koraka)`);
+      }
+    }
+  });
+}
 
 console.log(`\n========================================`);
 console.log(`KG ENGINE STRESS TEST: ${passed} PASSED, ${failed} FAILED (ukupno ${passed + failed})`);
