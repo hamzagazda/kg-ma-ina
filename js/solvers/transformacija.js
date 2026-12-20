@@ -397,8 +397,8 @@ window.KGSolverTransformacija = (function () {
       'Osa rotacije (frontala f)',
       "Povuci prvu projekciju frontale f' kroz M'",
       `Pošto je f frontala, njena prva projekcija f' je paralelna sa x-osom kroz M' (y = ${G.fmt(M.y)} mm).`,
-      { x: Mh.x - 45, y: Mh.y },
-      { x: Mh.x + 55, y: Mh.y },
+      { x: Mh.x - 35, y: Mh.y },
+      { x: Mh.x + 20, y: Mh.y },
       'trace', "f'"
     );
 
@@ -409,7 +409,7 @@ window.KGSolverTransformacija = (function () {
       ? { x: -Math.cos(aRad), y: -Math.sin(aRad) }
       : { x: Math.cos(aRad), y: -Math.sin(aRad) };
 
-    const f2End = G.add2(Mf, G.scale2(fDir2D, 115));
+    const f2End = G.add2(Mf, G.scale2(fDir2D, 95));
     sb.addLine(
       'Osa rotacije (frontala f)',
       `Povuci drugu projekciju frontale f'' pod uglom ${axisAngleDeg}°`,
@@ -421,7 +421,7 @@ window.KGSolverTransformacija = (function () {
     let u23 = G.perp2(fDir2D);
     if (u23.x < 0) u23 = G.scale2(u23, -1); // go right-up from N''
     const axis23A = Nf;
-    const axis23B = G.add2(Nf, G.scale2(u23, 145));
+    const axis23B = G.add2(Nf, G.scale2(u23, 125));
     sb.addLine(
       'Ravan transformacije 2×3',
       "Povuci osu 2×3 kroz N'' okomito na f''",

@@ -67,10 +67,19 @@ window.KGSolverGrafickiSections = (function () {
     }
   }
 
-  // Emit developed lateral net of an upright prism cleanly to the right/bottom of drawing
-  function emitPrismNet(sb, monge, base3D, sec3D, baseNames, startX, baseY) {
+  // Emit developed lateral net of an upright prism cleanly BELOW projections (translation-invariant & compact!)
+  function emitPrismNet(sb, monge, base3D, sec3D, baseNames) {
     const ph = 'Razvijena mreža omotača prizme';
     const n = base3D.length;
+    let perim = 0, maxH = 0;
+    for (let i = 0; i < n; i++) {
+      perim += G.dist3(base3D[i], base3D[(i + 1) % n]);
+      maxH = Math.max(maxH, G.dist3(base3D[i], sec3D[i]));
+    }
+    const bb = SB.computeStepsBBox(sb.steps, true);
+    const startX = isFinite(bb.minX) ? (bb.minX + bb.maxX) / 2 - perim / 2 : monge.x0 - perim / 2;
+    const baseY = isFinite(bb.maxY) ? bb.maxY + maxH + 8 : monge.y0 + 100;
+
     let curX = startX;
     const botPts = [], topPts = [];
     for (let i = 0; i <= n; i++) {
@@ -92,11 +101,27 @@ window.KGSolverGrafickiSections = (function () {
     }
   }
 
-  // Emit developed lateral net of a pyramid cleanly around Vo
-  function emitPyramidNet(sb, monge, base3D, sec3D, V3, baseNames, center2D) {
+  // Emit developed lateral net of a pyramid cleanly BELOW projections (symmetric downward fan like Slika 6.18/6.19!)
+  function emitPyramidNet(sb, monge, base3D, sec3D, V3, baseNames) {
     const ph = 'Razvijena mreža omotača piramide';
     const n = base3D.length;
-    let ang = Math.PI * 0.28;
+    const dAngs = [];
+    let totalAng = 0;
+    for (let i = 0; i < n; i++) {
+      const l1 = G.dist3(V3, base3D[i]);
+      const l2 = G.dist3(V3, base3D[(i + 1) % n]);
+      const aE = G.dist3(base3D[i], base3D[(i + 1) % n]);
+      const cosD = G.clamp((l1 * l1 + l2 * l2 - aE * aE) / (2 * l1 * l2), -1, 1);
+      const da = Math.acos(cosD);
+      dAngs.push(da);
+      totalAng += da;
+    }
+    const bb = SB.computeStepsBBox(sb.steps, true);
+    const center2D = {
+      x: isFinite(bb.minX) ? (bb.minX + bb.maxX) / 2 : monge.x0,
+      y: isFinite(bb.maxY) ? bb.maxY + 8 : monge.y0 + 70
+    };
+    let ang = Math.PI / 2 - totalAng / 2;
     const baseNet = [], secNet = [];
     sb.addPoint(ph, 'Označi vrh razvijene mreže Vo', `Iz vrha Vo razvijamo sve bočne trouglove piramide u pravoj veličini.`, center2D, 'Vo', 'origin');
     for (let i = 0; i <= n; i++) {
@@ -109,12 +134,7 @@ window.KGSolverGrafickiSections = (function () {
       secNet.push(pS);
       sb.addLine(ph, `Bočni brid Vo–${baseNames[idx]}o (l = ${G.fmt(lenFull)} mm)`, `Nanesi pravu dužinu bočnog brida ${baseNames[idx]}V = ${G.fmt(lenFull)} mm.`, center2D, pB, 'construction', '', { tool: 'ruler' });
       sb.addPoint(ph, `Tačka presjeka ${idx + 1}o (d = ${G.fmt(lenSec)} mm od Vo)`, `Na bridu Vo–${baseNames[idx]}o nanesi šestarom pravu udaljenost |V–${idx + 1}| = ${G.fmt(lenSec)} mm.`, pS, `${idx + 1}o`);
-      if (i < n) {
-        const aEdge = G.dist3(base3D[idx], base3D[(idx + 1) % n]);
-        const nextLen = G.dist3(V3, base3D[(idx + 1) % n]);
-        const cosD = G.clamp((lenFull * lenFull + nextLen * nextLen - aEdge * aEdge) / (2 * lenFull * nextLen), -1, 1);
-        ang += Math.acos(cosD);
-      }
+      if (i < n) ang += dAngs[i];
     }
     for (let i = 0; i < n; i++) {
       sb.addLine(ph, `Donja stranica mreže ${baseNames[i]}o–${baseNames[(i + 1) % n]}o`, `Stranica osnove u mreži.`, baseNet[i], baseNet[i + 1], 'visible', '', { tool: 'ruler' });
@@ -174,7 +194,7 @@ window.KGSolverGrafickiSections = (function () {
         for (let i = 0; i < n; i++) sb.addLine('Treća projekcija (bokocrt P)', `Presjek u bokocrtu ${i + 1}'''–${((i + 1) % n) + 1}'''`, `Spoji presječni lik u bokocrtu.`, P3(monge, sec3D[i]), P3(monge, sec3D[(i + 1) % n]), 'visible', '', { tool: 'ruler' });
       }
       if (sp.wantTrueShape) emitSectionTrueShape(sb, monge, sec3D, traces, pName);
-      if (sp.wantNet) emitPrismNet(sb, monge, base3D, sec3D, bNames, Math.min(monge.x0 + 80, 290), Math.min(monge.y0 + 95, 265));
+      if (sp.wantNet) emitPrismNet(sb, monge, base3D, sec3D, bNames);
 
       return { title: task.title, notes, monge, steps: sb.steps };
     }
@@ -220,7 +240,7 @@ window.KGSolverGrafickiSections = (function () {
       for (let i = 0; i < n; i++) {
         sb.addLine('Presječni lik u F', `Spoji ${i + 1}''–${((i + 1) % n) + 1}''`, `Spoji presječni poligon u 2. projekciji.`, monge.F(sec3D[i]), monge.F(sec3D[(i + 1) % n]), 'visible', '', { tool: 'ruler' });
       }
-      if (sp.wantNet) emitPrismNet(sb, monge, base3D, sec3D, bNames, Math.min(monge.x0 + 85, 290), Math.min(monge.y0 + 100, 265));
+      if (sp.wantNet) emitPrismNet(sb, monge, base3D, sec3D, bNames);
       return { title: task.title, notes, monge, steps: sb.steps };
     }
 
@@ -269,7 +289,7 @@ window.KGSolverGrafickiSections = (function () {
           for (let i = 0; i < n; i++) sb.addLine('Treća projekcija (bokocrt P)', `Presjek u bokocrtu ${i + 1}'''–${((i + 1) % n) + 1}'''`, `Prenesi tačke presjeka u bokocrt.`, P3(monge, sec3D[i]), P3(monge, sec3D[(i + 1) % n]), 'visible', '', { tool: 'ruler' });
         }
         if (sp.wantTrueShape) emitSectionTrueShape(sb, monge, sec3D, traces, pName);
-        if (sp.wantNet) emitPyramidNet(sb, monge, base3D, sec3D, V3, bNames, { x: Math.min(monge.x0 + 115, 315), y: Math.max(monge.y0 - 45, 70) });
+        if (sp.wantNet) emitPyramidNet(sb, monge, base3D, sec3D, V3, bNames);
       } else {
         // Plane cuts base + subset of lateral edges (e.g. 6.19: 1st-projecting plane T ⊥ H!)
         const rawHits = [];
@@ -320,12 +340,13 @@ window.KGSolverGrafickiSections = (function () {
         }
         if (sp.wantNet) {
           const ph = 'Razvijena mreža omotača piramide';
-          const originNet = { x: Math.min(monge.x0 + 135, 325), y: Math.max(monge.y0 - 45, 72) };
           const Ledge = G.dist3(V3, base3D[0]);
           const sideA = G.dist3(base3D[0], base3D[1]);
           const dAng = 2 * Math.asin(Math.min(0.99, sideA / (2 * Ledge)));
+          // Place Vo cleanly beside H' (total width <= 210 mm so 6.19 stays strictly left of x=235 zaglavlje!)
+          const originNet = { x: monge.x0 + 82, y: monge.y0 + 22 };
           sb.addPoint(ph, 'Početni vrh mreže Vo', `Označi vrh Vo razvijene mreže piramide.`, originNet, 'Vo');
-          let ang = Math.PI * 0.28;
+          let ang = Math.PI * 0.44;
           const bNet = [];
           for (let i = 0; i <= n; i++) {
             const idx = i % n;
@@ -415,7 +436,7 @@ window.KGSolverGrafickiSections = (function () {
           baseGen.push({ x: S.x + r * Math.cos(th), y: S.y + r * Math.sin(th), z: 0 });
         }
         if (curvePts.length === nGen) {
-          emitPyramidNet(sb, monge, baseGen, curvePts, V, Array.from({ length: nGen }, (_, i) => `${i + 1}`), { x: Math.min(monge.x0 + 120, 320), y: Math.max(monge.y0 - 40, 75) });
+          emitPyramidNet(sb, monge, baseGen, curvePts, V, Array.from({ length: nGen }, (_, i) => `${i + 1}`));
         }
       }
       return { title: task.title, notes, monge, steps: sb.steps };
@@ -468,7 +489,7 @@ window.KGSolverGrafickiSections = (function () {
         sb.addPath('Presječna krivulja (H i F)', 'Izvuci presječnu krivulju u F', `Spoji dobijene tačke krivuljarom u 2. projekciji.`, denseF, 'visible', "e''");
       }
       if (sp.wantNet && base12.length === 12) {
-        emitPrismNet(sb, monge, base12, sec12, base12.map((_, i) => `${i + 1}`), Math.min(monge.x0 + 85, 290), Math.min(monge.y0 + 100, 265));
+        emitPrismNet(sb, monge, base12, sec12, base12.map((_, i) => `${i + 1}`));
       }
       return { title: task.title, notes, monge, steps: sb.steps };
     }

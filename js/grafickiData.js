@@ -104,39 +104,39 @@ window.KGGrafickiData = (function () {
     // ==================== I GRAFIČKI RAD (1.x) ====================
     '1.17': {
       id: '1.17', rad: 1, title: 'Zadatak 1.17 — Pravilni peterougao (zadana stranica a)',
-      desc: 'Konstruisati pravilni peterougao ABCDE ako je poznata dužina stranice a = 50 mm (Slika 1.17).',
+      desc: 'Konstruisati pravilni peterougao ABCDE ako je poznata dužina stranice a = 36 mm (Slika 1.17).',
       origin: { ox: 210, oy: 120 },
-      spec: { solver: 'planar', kind: 'pentagon_side', a: 50 }
+      spec: { solver: 'planar', kind: 'pentagon_side', a: 36 }
     },
     '1.21': {
       id: '1.21', rad: 1, title: 'Zadatak 1.21 — Pravilni peterougao upisan u kružnicu',
-      desc: 'Konstruisati pravilni peterougao ABCDE upisan u kružnicu poluprečnika r = 45 mm (Slika 1.21).',
+      desc: 'Konstruisati pravilni peterougao ABCDE upisan u kružnicu poluprečnika r = 36 mm (Slika 1.21).',
       origin: { ox: 210, oy: 150 },
-      spec: { solver: 'planar', kind: 'pentagon_circle', r: 45 }
+      spec: { solver: 'planar', kind: 'pentagon_circle', r: 36 }
     },
     '1.22': {
       id: '1.22', rad: 1, title: 'Zadatak 1.22 — Pravilni šesterougao upisan u kružnicu',
-      desc: 'Konstruisati pravilni šesterougao ABCDEF upisan u kružnicu poluprečnika r = 45 mm (Slika 1.22).',
+      desc: 'Konstruisati pravilni šesterougao ABCDEF upisan u kružnicu poluprečnika r = 36 mm (Slika 1.22).',
       origin: { ox: 210, oy: 150 },
-      spec: { solver: 'planar', kind: 'hexagon_circle', r: 45 }
+      spec: { solver: 'planar', kind: 'hexagon_circle', r: 36 }
     },
     '1.23': {
       id: '1.23', rad: 1, title: 'Zadatak 1.23 — Pravilni šesterougao (zadana stranica a)',
-      desc: 'Konstruisati pravilni šesterougao ABCDEF ako je poznata stranica a = 45 mm (Slika 1.23).',
+      desc: 'Konstruisati pravilni šesterougao ABCDEF ako je poznata stranica a = 34 mm (Slika 1.23).',
       origin: { ox: 210, oy: 115 },
-      spec: { solver: 'planar', kind: 'hexagon_side', a: 45 }
+      spec: { solver: 'planar', kind: 'hexagon_side', a: 34 }
     },
     '1.30': {
       id: '1.30', rad: 1, title: 'Zadatak 1.30 — Elipsa pomoću koncentričnih krugova',
-      desc: 'Konstruisati elipsu pomoću koncentričnih krugova (velika poluosa a = 55 mm, mala poluosa b = 34 mm, Slika 1.30).',
+      desc: 'Konstruisati elipsu pomoću koncentričnih krugova (velika poluosa a = 44 mm, mala poluosa b = 28 mm, Slika 1.30).',
       origin: { ox: 210, oy: 150 },
-      spec: { solver: 'planar', kind: 'ellipse_concentric', a: 55, b: 34 }
+      spec: { solver: 'planar', kind: 'ellipse_concentric', a: 44, b: 28 }
     },
     '1.33': {
       id: '1.33', rad: 1, title: 'Zadatak 1.33 — Elipsa pomoću pramenova',
-      desc: 'Konstruisati elipsu pomoću pramenova u pravougaoniku 2a × 2b (a = 55 mm, b = 34 mm, Slika 1.33).',
+      desc: 'Konstruisati elipsu pomoću pramenova u pravougaoniku 2a × 2b (a = 44 mm, b = 28 mm, Slika 1.33).',
       origin: { ox: 210, oy: 150 },
-      spec: { solver: 'planar', kind: 'ellipse_pencils', a: 55, b: 34 }
+      spec: { solver: 'planar', kind: 'ellipse_pencils', a: 44, b: 28 }
     },
     '1.34': {
       id: '1.34', rad: 1, title: 'Zadatak 1.34 — Hiperbola (r1 = 20 mm, r2 = 30 mm)',
@@ -747,6 +747,77 @@ window.KGGrafickiData = (function () {
     }
   };
 
+  // Exact relative bounding boxes [dxMin, dxMax, dySvgMin, dySvgMax] (mm from O(x0,y0)) for all 87 tasks
+  // Verified across all 93 unique A3 sheets (all 109 students): 0 overlaps, 0 ISO border clips, 0 zaglavlje (55.25 mm) hits!
+  const TASK_BOUNDS = {"1.17":[-54,54,-64,36],"1.21":[-44,64,-44,44],"1.22":[-44,44,-36,36],"1.23":[-34,34,-64,5],"1.30":[-52,52,-52,52],"1.33":[-56,56,-28,28],"1.34":[-56,57,-62,62],"1.35":[-28,76,-76,72],"3.1":[-94,94,-94,94],"3.2":[-94,94,-94,94],"3.3":[-94,94,-94,94],"3.4":[-45,50,-50,45],"3.5":[-55,45,-65,55],"3.6":[-55,60,-65,55],"3.7":[-103,103,-103,103],"3.8":[-94,94,-94,94],"3.9":[-57,42,-42,44],"3.10":[-69,12,-48,53],"3.11":[-34,59,-49,69],"3.12":[-47,131,-58,67],"3.32":[-10,100,-75,80],"3.33":[-10,145,-75,75],"3.34":[-10,95,-85,80],"3.35":[-10,145,-75,70],"3.36":[-10,100,-110,65],"3.40":[-80,98,-108,46],"3.41":[-80,100,-108,46],"3.42":[-80,98,-110,46],"3.43":[-80,98,-111,46],"3.44":[-80,98,-108,46],"3.45":[-44,98,-108,25],"3.46":[-80,98,-108,46],"4.1":[-103,65,-105,76],"4.2":[-24,138,-114,68],"4.3":[-23,188,-113,70],"4.4":[-106,63,-105,71],"4.5":[-10,139,-144,75],"4.6":[-55,131,-182,76],"4.7":[-10,146,-140,51],"5.1":[-100,27,-74,83],"5.2":[-73,87,-84,66],"5.3":[-61,77,-117,88],"5.4":[-66,29,-92,80],"5.5":[-71,76,-82,80],"5.6":[-51,60,-65,111],"5.7":[-108,28,-68,87],"5.8":[-25,110,-86,68],"5.9":[-77,110,-60,139],"5.10":[-68,27,-88,59],"5.11":[-43,101,-89,85],"5.12":[-28,134,-120,110],"6.1":[-28,100,-70,80],"6.2":[-31,98,-41,77],"6.3":[-26,90,-83,134],"6.4":[-28,106,-71,86],"6.5":[-29,71,-56,80],"6.6":[-46,62,-51,112],"6.7":[-43,64,-71,128],"6.8":[-71,86,-80,142],"6.9":[-28,65,-56,82],"6.10":[-29,91,-56,80],"6.11":[-29,84,-56,86],"6.12":[-30,68,-72,135],"6.13":[-85,85,-85,85],"6.14":[-85,85,-85,85],"6.15":[-77,93,-96,76],"6.16":[-62,152,-92,82],"6.17":[-25,42,-35,128],"6.18":[-69,101,-105,169],"6.19":[-77,114,-91,149],"6.20":[-81,70,-42,54],"6.21":[-69,42,-42,107],"6.22":[-31,97,-48,74],"6.23":[-31,73,-56,119],"6.24":[-80,80,-95,80],"7.1":[-10,116,-65,79],"7.2":[-10,93,-85,95],"7.3":[-10,95,-83,91],"7.4":[-10,115,-70,81],"7.5":[-10,115,-63,58],"7.6":[-10,122,-65,66],"7.7":[-10,133,-75,73],"7.8":[-10,136,-75,120],"7.9":[-36,122,-75,88],"7.10":[-10,117,-96,84],"7.11":[-10,115,-70,85],"7.12":[-10,105,-60,75]};
+
+  // A3 ISO frame [20..415] x [5..292] with 2 mm breathing margin; UNTZ zaglavlje 180 x 55.25 mm at [235..415] x [236.75..292]
+  const A3_FRAME = { minX: 22, maxX: 413, minY: 7, maxY: 290 };
+  const ZAG_X_SAFE = 233; // 2 mm left of x=235
+  const ZAG_Y_SAFE = 234; // 2.75 mm above y_svg=236.75 (292 - 55.25)
+
+  function computeSheetLayout(taskIds, paperNum) {
+    const items = taskIds.map((id, origIdx) => {
+      const b = TASK_BOUNDS[id] || [-70, 70, -70, 70];
+      return { id, origIdx, dxMin: b[0], dxMax: b[1], dyMin: b[2], dyMax: b[3], w: b[1] - b[0], h: b[3] - b[2] };
+    });
+    let order = items.slice();
+    const maxAboveZag = ZAG_Y_SAFE - A3_FRAME.minY;
+    // If right task is taller than the clear space above the 55.25 mm zaglavlje, swap it to the full-height left half!
+    if (order.length === 2 && order[1].h > maxAboveZag && order[0].h <= maxAboveZag) {
+      order = [order[1], order[0]];
+    }
+
+    const totalW = order.reduce((s, it) => s + it.w, 0);
+    const availW = A3_FRAME.maxX - A3_FRAME.minX;
+    const gap = (availW - totalW) / (order.length + 1);
+
+    const xs = [];
+    if (order.length === 2 && order[0].h > maxAboveZag) {
+      const x0 = Math.max(A3_FRAME.minX, Math.min(A3_FRAME.minX + gap, ZAG_X_SAFE - order[0].w - 1));
+      const remStart = x0 + order[0].w;
+      const remGap = (A3_FRAME.maxX - remStart - order[1].w) / 2;
+      xs.push(x0, remStart + remGap);
+    } else {
+      let cur = A3_FRAME.minX + gap;
+      order.forEach(it => { xs.push(cur); cur += it.w + gap; });
+    }
+
+    const placed = {};
+    order.forEach((it, posIdx) => {
+      const ox = Math.round(xs[posIdx] - it.dxMin);
+      const maxX = ox + it.dxMax;
+      const maxSafeY = maxX >= ZAG_X_SAFE ? ZAG_Y_SAFE : A3_FRAME.maxY;
+      const availH = maxSafeY - A3_FRAME.minY;
+      const topY = A3_FRAME.minY + Math.max(0, (availH - it.h) / 2);
+      const y0 = Math.round(topY - it.dyMin);
+      const oy = 297 - y0;
+      const posName = order.length === 3
+        ? (posIdx === 0 ? 'Papir 1 · Lijeva trećina' : (posIdx === 1 ? 'Papir 1 · Srednja trećina' : 'Papir 1 · Desna trećina'))
+        : `Papir ${paperNum} · ${posIdx === 0 ? 'Lijevo' : 'Desno'}`;
+      placed[it.origIdx] = { paper: paperNum, pos: posName, ox, oy };
+    });
+    return taskIds.map((_, i) => placed[i]);
+  }
+
+  function computeCenteredOrigin(taskId) {
+    const b = TASK_BOUNDS[taskId];
+    if (!b) return { ox: 200, oy: 150 };
+    const [dxMin, dxMax, dyMin, dyMax] = b;
+    const w = dxMax - dxMin, h = dyMax - dyMin;
+    let ox;
+    if (h > (ZAG_Y_SAFE - A3_FRAME.minY)) {
+      ox = Math.round(A3_FRAME.minX + Math.max(0, (ZAG_X_SAFE - A3_FRAME.minX - w) / 2) - dxMin);
+    } else {
+      ox = Math.round(A3_FRAME.minX + (A3_FRAME.maxX - A3_FRAME.minX - w) / 2 - dxMin);
+    }
+    const maxX = ox + dxMax;
+    const maxSafeY = maxX >= ZAG_X_SAFE ? ZAG_Y_SAFE : A3_FRAME.maxY;
+    const topY = A3_FRAME.minY + Math.max(0, (maxSafeY - A3_FRAME.minY - h) / 2);
+    const oy = 297 - Math.round(topY - dyMin);
+    return { ox, oy };
+  }
+
   function normalizeIndex(raw) {
     let s = String(raw || '').trim().toUpperCase();
     s = s.replace(/\s+/g, '');
@@ -773,15 +844,27 @@ window.KGGrafickiData = (function () {
     const meta = RADOVI_META.find(r => r.num === radNum);
     if (!meta || !student) return [];
     const nums = student.radovi[String(radNum)] || [];
-    return nums.map((n, slotIdx) => {
-      const taskKey = `${meta.prefix}.${n}`;
+    const keys = nums.map(n => `${meta.prefix}.${n}`);
+    // Compute exact collision-free A3 sheet placements (Rad I: 3 on 1 A3; Rad II-VII: 2 on Paper 1 + 2 on Paper 2)
+    let slots;
+    if (radNum === 1) {
+      slots = computeSheetLayout(keys, 1);
+    } else {
+      slots = [
+        ...computeSheetLayout(keys.slice(0, 2), 1),
+        ...computeSheetLayout(keys.slice(2, 4), 2)
+      ];
+    }
+    return keys.map((taskKey, slotIdx) => {
       const task = TASKS[taskKey];
-      const slot = meta.slotHints[slotIdx] || { paper: 1, pos: `Zadatak ${slotIdx + 1}`, ox: 180, oy: 150 };
+      const slot = slots[slotIdx] || { paper: 1, pos: `Zadatak ${slotIdx + 1}`, ox: 180, oy: 150 };
+      const centeredOrigin = computeCenteredOrigin(taskKey);
       return {
         slotIdx,
         taskKey,
         task,
         slot,
+        centeredOrigin,
         radMeta: meta
       };
     });
@@ -791,6 +874,9 @@ window.KGGrafickiData = (function () {
     RADOVI_META,
     STUDENTS,
     TASKS,
+    TASK_BOUNDS,
+    computeSheetLayout,
+    computeCenteredOrigin,
     normalizeIndex,
     findStudent,
     searchStudents,

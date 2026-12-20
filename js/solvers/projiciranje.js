@@ -83,35 +83,35 @@ window.KGSolverProjiciranje = (function () {
     let hGuide = { tool: 'ruler' }, fGuide = { tool: 'ruler' };
 
     if (pEx && pEy) {
-      [hA, hB] = G.extendSeg2(pEx, pEy, 75, 45);
+      [hA, hB] = G.extendSeg2(pEx, pEy, 38, 30);
     } else if (pEx && !pEy) {
       hA = { x: pEx.x, y: pEx.y };
-      hB = { x: pEx.x, y: pEx.y + 100 };
+      hB = { x: pEx.x, y: pEx.y + 75 };
       hGuide = { tool: 'setsquare', perp: { at: pEx, a: xA, b: xB, label: '⊥ x' } };
     } else if (!pEx && pEy) {
-      hA = { x: pEy.x - 80, y: pEy.y };
-      hB = { x: pEy.x + 80, y: pEy.y };
+      hA = { x: pEy.x - 65, y: pEy.y };
+      hB = { x: pEy.x + 65, y: pEy.y };
       hGuide = { tool: 'ruler', parallel: { a: xA, b: xB, label: '∥ x' } };
     } else {
       hasH = false;
-      hA = { x: monge.x0 - 80, y: monge.y0 };
-      hB = { x: monge.x0 + 80, y: monge.y0 };
+      hA = { x: monge.x0 - 65, y: monge.y0 };
+      hB = { x: monge.x0 + 65, y: monge.y0 };
     }
 
     if (pEx && pEz) {
-      [fA, fB] = G.extendSeg2(pEx, pEz, 15, 35);
+      [fA, fB] = G.extendSeg2(pEx, pEz, 15, 28);
     } else if (pEx && !pEz) {
       fA = { x: pEx.x, y: pEx.y };
-      fB = { x: pEx.x, y: pEx.y - 100 };
+      fB = { x: pEx.x, y: pEx.y - 75 };
       fGuide = { tool: 'setsquare', perp: { at: pEx, a: xA, b: xB, label: '⊥ x' } };
     } else if (!pEx && pEz) {
-      fA = { x: pEz.x - 80, y: pEz.y };
-      fB = { x: pEz.x + 80, y: pEz.y };
+      fA = { x: pEz.x - 65, y: pEz.y };
+      fB = { x: pEz.x + 65, y: pEz.y };
       fGuide = { tool: 'ruler', parallel: { a: xA, b: xB, label: '∥ x' } };
     } else {
       hasF = false;
-      fA = { x: monge.x0 - 80, y: monge.y0 };
-      fB = { x: monge.x0 + 80, y: monge.y0 };
+      fA = { x: monge.x0 - 65, y: monge.y0 };
+      fB = { x: monge.x0 + 65, y: monge.y0 };
     }
 
     if (hasF) {

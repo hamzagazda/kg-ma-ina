@@ -235,8 +235,8 @@ window.KGSolverGrafickiBasic = (function () {
       const A = { x: O.x - a, y: O.y }, B = { x: O.x + a, y: O.y };
       const F1 = { x: O.x - c, y: O.y }, F2 = { x: O.x + c, y: O.y };
 
-      sb.addLine('1. Faza — Ose, krugovi i asimptote', 'Povuci realnu osu x kroz O', `Horizontalna osa hiperbole.`, { x: O.x - 95, y: O.y }, { x: O.x + 95, y: O.y }, 'axis', '', { tool: 'ruler' });
-      sb.addLine('1. Faza — Ose, krugovi i asimptote', 'Povuci imaginarnu osu y kroz O', `Vertikalna osa simetrije hiperbole.`, { x: O.x, y: O.y - 75 }, { x: O.x, y: O.y + 75 }, 'axis', '', { tool: 'setsquare', perp: { at: O, a: { x: O.x - 60, y: O.y }, b: { x: O.x + 60, y: O.y }, label: '⊥ osa' } });
+      sb.addLine('1. Faza — Ose, krugovi i asimptote', 'Povuci realnu osu x kroz O', `Horizontalna osa hiperbole.`, { x: O.x - 56, y: O.y }, { x: O.x + 56, y: O.y }, 'axis', '', { tool: 'ruler' });
+      sb.addLine('1. Faza — Ose, krugovi i asimptote', 'Povuci imaginarnu osu y kroz O', `Vertikalna osa simetrije hiperbole.`, { x: O.x, y: O.y - 62 }, { x: O.x, y: O.y + 62 }, 'axis', '', { tool: 'setsquare', perp: { at: O, a: { x: O.x - 50, y: O.y }, b: { x: O.x + 50, y: O.y }, label: '⊥ osa' } });
       sb.addCircle('1. Faza — Ose, krugovi i asimptote', `Kružnica poluprečnika r1 = a = ${a} mm → tjemena A, B`, `Zabodi šestar u O, otvori na r1 = ${a} mm — presjeci sa x-osom su tjemena A i B!`, O, a, 'circle', `r1=${a}`);
       sb.addPoint('1. Faza — Ose, krugovi i asimptote', 'Označi tjemena A i B (tačka A)', `Lijevo tjeme A (−${a}, 0).`, A, 'A');
       sb.addPoint('1. Faza — Ose, krugovi i asimptote', 'Označi tjeme B', `Desno tjeme B (+${a}, 0).`, B, 'B');
@@ -245,27 +245,32 @@ window.KGSolverGrafickiBasic = (function () {
       sb.addPoint('1. Faza — Ose, krugovi i asimptote', 'Označi žarište F2', `Desno žarište F2.`, F2, 'F2');
 
       // Asymptotes y = ±(b/a)x
-      const dxAs = 52, dyAs = dxAs * (b / a);
+      const dxAs = 36, dyAs = dxAs * (b / a);
       sb.addLine('1. Faza — Ose, krugovi i asimptote', 'Asimptota a1 kroz O (nagib r2/r1)', `Povuci prvu asimptotu kroz dijagonalu pravougaonika 2r1 × 2r2.`, { x: O.x - dxAs, y: O.y + dyAs }, { x: O.x + dxAs, y: O.y - dyAs }, 'trace', 'a1', { tool: 'ruler' });
       sb.addLine('1. Faza — Ose, krugovi i asimptote', 'Asimptota a2 kroz O (nagib −r2/r1)', `Povuci drugu asimptotu simetrično.`, { x: O.x - dxAs, y: O.y - dyAs }, { x: O.x + dxAs, y: O.y + dyAs }, 'trace', 'a2', { tool: 'ruler' });
 
-      // Construct 4 points per branch via compass (r_near = |F2 - xk|, r_far = r_near + 2a)!
-      const xVals = [c + 8, c + 18, c + 30, c + 44];
+      // Construct 4 points per branch via short compass marks (r_near = |F2 - xk|, r_far = r_near + 2a)!
+      const xVals = [a + 5, a + 11, a + 17, a + 24];
       xVals.forEach((xv, idx) => {
         const yv = b * Math.sqrt((xv * xv) / (a * a) - 1);
         const pTopR = { x: O.x + xv, y: O.y - yv };
         const pBotR = { x: O.x + xv, y: O.y + yv };
         const rNear = G.dist2(F2, pTopR);
         const rFar = rNear + 2 * a;
-        sb.addArc('2. Faza — Tačke hiperbole šestarom', `Lukovi za tačku ${idx + 1}: r'=${G.fmt(rNear)}, r''=r'+2a=${G.fmt(rFar)} mm`, `Zabodi u F2 otvorom r' = ${G.fmt(rNear)} mm i u F1 otvorom r'' = r' + 2a = ${G.fmt(rFar)} mm — presjeci su tačke desne grane!`, F2, rNear, pBotR, pTopR, 'arc');
-        sb.addPoint('2. Faza — Tačke hiperbole šestarom', `Označi tačke ${idx + 1} (gore) i ${idx + 1}' (dole)`, `Presjek lukova iz F1 i F2 daje tačke desne grane hiperbole.`, pTopR, `${idx + 1}`);
+        // Short clean compass tick arc around pTopR (does not balloon outside task width!)
+        const angT = Math.atan2(pTopR.y - F2.y, pTopR.x - F2.x);
+        const arcA = { x: F2.x + rNear * Math.cos(angT - 0.22), y: F2.y + rNear * Math.sin(angT - 0.22) };
+        const arcB = { x: F2.x + rNear * Math.cos(angT + 0.22), y: F2.y + rNear * Math.sin(angT + 0.22) };
+        sb.addArc('2. Faza — Tačke hiperbole šestarom', `Lukovi za tačku ${idx + 1}: r'=${G.fmt(rNear)}, r''=r'+2a=${G.fmt(rFar)} mm`, `Zabodi u F2 otvorom r' = ${G.fmt(rNear)} mm i u F1 otvorom r'' = r' + 2a = ${G.fmt(rFar)} mm — presjeci su tačke desne grane!`, F2, rNear, arcA, arcB, 'arc');
+        sb.addPoint('2. Faza — Tačke hiperbole šestarom', `Označi tačku ${idx + 1} (desna grana)`, `Presjek lukova iz F1 i F2 daje tačku ${idx + 1} desne grane hiperbole.`, pTopR, `${idx + 1}`);
         sb.addPoint('2. Faza — Tačke hiperbole šestarom', `Simetrična tačka ${idx + 1}' (lijeva grana)`, `Isti otvor zamijenjeno iz F1 i F2 daje lijevu granu hiperbole.`, { x: O.x - xv, y: O.y - yv }, `${idx + 1}'`);
+        void pBotR;
       });
 
       // Smooth both branches!
       const rightPts = [], leftPts = [];
       for (let i = -24; i <= 24; i++) {
-        const yv = (i / 24) * 68;
+        const yv = (i / 24) * 58;
         const xv = a * Math.sqrt(1 + (yv * yv) / (b * b));
         rightPts.push({ x: O.x + xv, y: O.y + yv });
         leftPts.push({ x: O.x - xv, y: O.y + yv });
@@ -277,20 +282,23 @@ window.KGSolverGrafickiBasic = (function () {
       const F = { x: O.x + a, y: O.y };
       const D0 = { x: O.x - a, y: O.y };
 
-      sb.addLine('1. Faza — Osa, direktrisa i žarište F', 'Povuci osu parabole kroz O', `Horizontalna osa simetrije parabole.`, { x: O.x - a - 15, y: O.y }, { x: O.x + 125, y: O.y }, 'axis', 'osa', { tool: 'ruler' });
-      sb.addLine('1. Faza — Osa, direktrisa i žarište F', `Povuci direktrisu d na −a = −${a} mm od tjemena O`, `Lijevo od O odmjeri a = ${a} mm i trokutom pod 90° povuci direktrisu d.`, { x: D0.x, y: O.y - 80 }, { x: D0.x, y: O.y + 80 }, 'trace', 'd', {
-        tool: 'setsquare', perp: { at: D0, a: { x: O.x - a - 10, y: O.y }, b: { x: O.x + 80, y: O.y }, label: '⊥ osa' }
+      sb.addLine('1. Faza — Osa, direktrisa i žarište F', 'Povuci osu parabole kroz O', `Horizontalna osa simetrije parabole.`, { x: O.x - a - 8, y: O.y }, { x: O.x + 76, y: O.y }, 'axis', 'osa', { tool: 'ruler' });
+      sb.addLine('1. Faza — Osa, direktrisa i žarište F', `Povuci direktrisu d na −a = −${a} mm od tjemena O`, `Lijevo od O odmjeri a = ${a} mm i trokutom pod 90° povuci direktrisu d.`, { x: D0.x, y: O.y - 68 }, { x: D0.x, y: O.y + 68 }, 'trace', 'd', {
+        tool: 'setsquare', perp: { at: D0, a: { x: O.x - a - 8, y: O.y }, b: { x: O.x + 65, y: O.y }, label: '⊥ osa' }
       });
       sb.addPoint('1. Faza — Osa, direktrisa i žarište F', `Označi žarište F (+a = +${a} mm od O)`, `Desno od tjemena O odmjeri a = ${a} mm → žarište F.`, F, 'F');
 
-      const xs = [12, 26, 44, 65, 90];
+      const xs = [8, 18, 30, 44, 60];
       xs.forEach((xv, idx) => {
         const yv = Math.sqrt(4 * a * xv);
         const r = xv + a;
         const pTop = { x: O.x + xv, y: O.y - yv };
         const pBot = { x: O.x + xv, y: O.y + yv };
         sb.addLine('2. Faza — Okomice i lukovi iz žarišta F', `Okomica ${idx + 1} na x = ${xv} mm od O`, `Na udaljenosti ${xv} mm desno od O povuci vertikalu paralelno sa direktrisom d.`, pBot, pTop, 'construction', `${idx + 1}`, { tool: 'setsquare' });
-        sb.addArc('2. Faza — Okomice i lukovi iz žarišta F', `Luk iz F radijusom r = ${xv}+${a} = ${r} mm → tačke ${idx + 1}, ${idx + 1}'`, `Uzmi šestarom udaljenost okomice ${idx + 1} od direktrise (r = ${r} mm), zabodi u žarište F i presijeci okomicu ${idx + 1} gore i dole!`, F, r, pBot, pTop, 'arc', '', {
+        const angT = Math.atan2(pTop.y - F.y, pTop.x - F.x);
+        const arcA = { x: F.x + r * Math.cos(angT - 0.18), y: F.y + r * Math.sin(angT - 0.18) };
+        const arcB = { x: F.x + r * Math.cos(angT + 0.18), y: F.y + r * Math.sin(angT + 0.18) };
+        sb.addArc('2. Faza — Okomice i lukovi iz žarišta F', `Luk iz F radijusom r = ${xv}+${a} = ${r} mm → tačke ${idx + 1}, ${idx + 1}'`, `Uzmi šestarom udaljenost okomice ${idx + 1} od direktrise (r = ${r} mm), zabodi u žarište F i presijeci okomicu ${idx + 1} gore i dole!`, F, r, arcA, arcB, 'arc', '', {
           measure: { a: { x: D0.x, y: O.y }, b: { x: O.x + xv, y: O.y }, label: `UZMI r=${r} mm`, tool: 'compass', to: pTop, destA: F, destB: pTop }
         });
         sb.addPoint('2. Faza — Okomice i lukovi iz žarišta F', `Označi gornju tačku ${idx + 1} parabole`, `Tačka na paraboli (jednako udaljena od F i direktrise d).`, pTop, `${idx + 1}`);
@@ -299,7 +307,7 @@ window.KGSolverGrafickiBasic = (function () {
 
       const curve = [];
       for (let i = -30; i <= 30; i++) {
-        const yv = (i / 30) * Math.sqrt(4 * a * 96);
+        const yv = (i / 30) * Math.sqrt(4 * a * 64);
         const xv = (yv * yv) / (4 * a);
         curve.push({ x: O.x + xv, y: O.y + yv });
       }
@@ -333,7 +341,7 @@ window.KGSolverGrafickiBasic = (function () {
     // ---- 3.1–3.3: Oblique points ----
     if (sp.kind === 'oblique_points') {
       const b = sp.bounds || 55;
-      const ob = sb.addObliqueAxes(b + 12, b + 12, b + 12, sp.angleDeg || 45, 1);
+      const ob = sb.addObliqueAxes(b + 6, b + 6, b + 6, sp.angleDeg || 45, 1);
       drawObliquePlanesBox(sb, ob, b);
 
       Object.keys(sp.points).forEach(nm => {
@@ -662,7 +670,7 @@ window.KGSolverGrafickiBasic = (function () {
 
     // ---- 3.40–3.46: Intersection of 2 or 3 opaque planes in 1st octant (oblique -xy=30°) ----
     if (sp.kind === 'oblique_planes') {
-      const ob = sb.addObliqueAxes(110, 110, 115, sp.angleDeg || 30, sp.yScale || 1);
+      const ob = sb.addObliqueAxes(98, 92, 108, sp.angleDeg || 30, sp.yScale || 1, true);
       // Convert each plane spec into exact (n, d) and clip its polygon to the 1st octant box [0,bx]x[0,by]x[0,bz]
       function buildPlaneEq(pl) {
         if (pl.pts) {

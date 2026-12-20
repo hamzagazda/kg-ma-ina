@@ -54,25 +54,25 @@ const Wizard = ctx.KGWizard;
 const Presets = ctx.KGPresets;
 
 function runSolver(parsed) {
+  let sol;
   if (parsed.type === 'graficki_task') {
     const task = ctx.KGGrafickiData.TASKS[parsed.grafickiId];
     const copy = Object.assign({}, task, { origin: parsed.origin || task.origin });
     const sn = copy.spec && copy.spec.solver;
-    if (sn === 'ch6' || sn === 'ch7') return ctx.KGSolverGrafickiSections.solve(copy);
-    return ctx.KGSolverGrafickiBasic.solve(copy);
-  }
-  if (parsed.type === 'pdf_task') {
-    return ctx.KGSolverPDF.solve(parsed);
-  }
-  if (
+    sol = (sn === 'ch6' || sn === 'ch7') ? ctx.KGSolverGrafickiSections.solve(copy) : ctx.KGSolverGrafickiBasic.solve(copy);
+  } else if (parsed.type === 'pdf_task') {
+    sol = ctx.KGSolverPDF.solve(parsed);
+  } else if (
     parsed.type === 'double_transformation' ||
     parsed.type === 'single_transformation' ||
     parsed.type === 'rotation_frontala' ||
     parsed.type === 'rotation_horizontala'
   ) {
-    return ctx.KGSolverTransformacija.solve(parsed);
+    sol = ctx.KGSolverTransformacija.solve(parsed);
+  } else {
+    sol = ctx.KGSolverProjiciranje.solve(parsed);
   }
-  return ctx.KGSolverProjiciranje.solve(parsed);
+  return ctx.KGStepBuilder.trimAxesToContent(sol, 5);
 }
 
 let passed = 0;
@@ -765,25 +765,81 @@ testCase(`Grafički: baza ima svih 87 unikatnih zadataka (${grafTaskList.length}
 
 for (const t of grafTaskList) {
   testCase(`Grafički Zadatak ${t.id} (Rad ${t.rad}): ${t.title}`, () => {
+    const centered = Graficki.computeCenteredOrigin(t.id);
     let parsed;
     if (t.presetText) {
       parsed = Parser.parse(t.presetText);
       if (parsed.errors && parsed.errors.length) throw new Error(`Parser errors: ${parsed.errors.join('; ')}`);
-      parsed.origin = Object.assign({}, t.origin);
+      parsed.origin = centered;
     } else if (t.parsedDirect) {
       parsed = JSON.parse(JSON.stringify(t.parsedDirect));
-      parsed.origin = Object.assign({}, t.origin);
+      parsed.origin = centered;
     } else {
-      parsed = { type: 'graficki_task', grafickiId: t.id, label: t.title, origin: Object.assign({}, t.origin) };
+      parsed = { type: 'graficki_task', grafickiId: t.id, label: t.title, origin: centered };
     }
     const sol = runSolver(parsed);
     checkStepsValid(`Grafički ${t.id}`, sol);
-    // Svaki zadatak MORA imati eksplicitne korake postavljanja ishodišta O(ox, oy) na A3!
     const headTxt = sol.steps.slice(0, 6).map(s => `${s.phase} | ${s.title}`).join('\n');
     if (!headTxt.includes('ox') || !headTxt.includes('oy')) {
       throw new Error(`Zadatak ${t.id} nema eksplicitne korake mjerenja ishodišta ox/oy na početku!`);
     }
+    // Verify centered drawing fits inside ISO border [20..415] x [5..292] AND clears 180 x 55.25 mm zaglavlje!
+    const b = ctx.KGStepBuilder.computeStepsBBox(sol.steps, false);
+    if (b.minX < 20 || b.maxX > 415 || b.minY < 5 || b.maxY > 292) {
+      throw new Error(`Centrirani ${t.id} izlazi iz A3 okvira: [${b.minX.toFixed(1)}..${b.maxX.toFixed(1)} x ${b.minY.toFixed(1)}..${b.maxY.toFixed(1)}]`);
+    }
+    if (b.maxX > 235 && b.maxY > 292 - 55.25) {
+      throw new Error(`Centrirani ${t.id} ulazi u zaglavlje 180×55.25 mm!`);
+    }
   });
+}
+
+// ==================== 9. SVIH 93 UNIKATNIH A3 LISTOVA (109 STUDENATA): 0 PRESJECANJA, 0 OKVIR, 0 ZAGLAVLJE (55.25 mm) ====================
+const ZAG_BOX = { minX: 235, maxX: 415, minY: 292 - 55.25, maxY: 292 };
+const boxOverlap = (a, b) => a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
+const seenSheets = new Set();
+for (const st of Object.values(Graficki.STUDENTS)) {
+  for (let rad = 1; rad <= 7; rad++) {
+    const items = Graficki.getStudentTasksForRad(st, rad);
+    const groups = rad === 1 ? [items] : [items.slice(0, 2), items.slice(2, 4)];
+    for (const grp of groups) {
+      const sig = `${rad}:${grp.map(g => g.taskKey).join('+')}`;
+      if (seenSheets.has(sig)) continue;
+      seenSheets.add(sig);
+      testCase(`A3 List ${sig} — bez presjecanja, unutar okvira i iznad zaglavlja 55.25 mm`, () => {
+        const boxes = grp.map(g => {
+          const t = g.task;
+          let parsed;
+          if (t.presetText) {
+            parsed = Parser.parse(t.presetText);
+            parsed.origin = { ox: g.slot.ox, oy: g.slot.oy };
+          } else if (t.parsedDirect) {
+            parsed = JSON.parse(JSON.stringify(t.parsedDirect));
+            parsed.origin = { ox: g.slot.ox, oy: g.slot.oy };
+          } else {
+            parsed = { type: 'graficki_task', grafickiId: t.id, label: t.title, origin: { ox: g.slot.ox, oy: g.slot.oy } };
+          }
+          const sol = runSolver(parsed);
+          const b = ctx.KGStepBuilder.computeStepsBBox(sol.steps, false);
+          return Object.assign({ id: t.id, ox: g.slot.ox, oy: g.slot.oy }, b);
+        });
+        for (let i = 0; i < boxes.length; i++) {
+          const b = boxes[i];
+          if (b.minX < 20 || b.maxX > 415 || b.minY < 5 || b.maxY > 292) {
+            throw new Error(`${b.id} O(${b.ox},${b.oy}) izlazi iz A3 ISO okvira [20..415]×[5..292]`);
+          }
+          if (boxOverlap(b, ZAG_BOX)) {
+            throw new Error(`${b.id} O(${b.ox},${b.oy}) ulazi u zaglavlje 180×55.25 mm!`);
+          }
+          for (let j = i + 1; j < boxes.length; j++) {
+            if (boxOverlap(b, boxes[j])) {
+              throw new Error(`Crteži ${b.id} i ${boxes[j].id} se SIJEKU na istom A3 papiru!`);
+            }
+          }
+        }
+      });
+    }
+  }
 }
 
 console.log(`\n========================================`);

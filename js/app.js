@@ -169,7 +169,7 @@
     returnScreen: 'input', // 'input' | 'graficki'
     currentStudent: null,
     activeRad: 1,
-    grafickiOriginMode: 'centered', // 'centered' | 'sheet'
+    grafickiOriginMode: 'sheet', // 'sheet' (default: exact non-overlapping A3 paper layout!) | 'centered'
     activeSlot: 1,
     slotTexts: { 1: '', 2: '' },
     presetCategory: 'all',
@@ -430,8 +430,8 @@
     if (!radMeta) return;
 
     const originExpl = appState.grafickiOriginMode === 'sheet'
-      ? 'Korak 1 i 2 pokazuju tačno mjerenje ishodišta O(ox, oy) za Lijevu/Desnu poziciju na A3 listu za predaju.'
-      : 'Korak 1 i 2 pokazuju mjerenje ishodišta O(ox, oy) centrirano na A3 za pregledno praćenje (možeš promijeniti na poziciju za list gore).';
+      ? '✓ Provjereno za tvoj A3 list: crteži se ne sijeku međusobno i ne ulaze u zaglavlje (180 × 55.25 mm). Korak 1 i 2 pokazuju mjerenje O(ox, oy).'
+      : 'Centrirano za vježbanje jednog zadatka (iznad zaglavlja 55.25 mm). Za crtanje na hameru za predaju prebaci na "Pozicija na A3 listu".';
 
     grafickiRadBanner.innerHTML = `
       <div class="grad-banner-title">${escHtml(radMeta.label)} — ${escHtml(radMeta.chapter)}</div>
@@ -452,7 +452,7 @@
 
       const useOrigin = appState.grafickiOriginMode === 'sheet'
         ? { ox: entry.slot.ox, oy: entry.slot.oy }
-        : { ox: t.origin.ox, oy: t.origin.oy };
+        : (entry.centeredOrigin || { ox: t.origin.ox, oy: t.origin.oy });
 
       card.innerHTML = `
         <div class="gtask-top">
@@ -833,6 +833,7 @@
 
   // ==================== 3. SOLVE ROUTER ====================
   function runSolver(parsed) {
+    let sol;
     if (parsed.type === 'graficki_task' && Graficki) {
       const baseTask = Graficki.TASKS[parsed.grafickiId];
       if (!baseTask) throw new Error(`Grafički zadatak ${parsed.grafickiId} nije pronađen.`);
@@ -841,15 +842,21 @@
       });
       const solverName = taskCopy.spec && taskCopy.spec.solver;
       if ((solverName === 'ch6' || solverName === 'ch7') && window.KGSolverGrafickiSections) {
-        return window.KGSolverGrafickiSections.solve(taskCopy);
+        sol = window.KGSolverGrafickiSections.solve(taskCopy);
+      } else if (window.KGSolverGrafickiBasic) {
+        sol = window.KGSolverGrafickiBasic.solve(taskCopy);
+      } else {
+        throw new Error('Solver za grafičke radove nije učitan.');
       }
-      if (window.KGSolverGrafickiBasic) {
-        return window.KGSolverGrafickiBasic.solve(taskCopy);
-      }
-      throw new Error('Solver za grafičke radove nije učitan.');
+      return window.KGStepBuilder && window.KGStepBuilder.trimAxesToContent
+        ? window.KGStepBuilder.trimAxesToContent(sol, 5)
+        : sol;
     }
     if (parsed.type === 'pdf_task' && window.KGSolverPDF) {
-      return window.KGSolverPDF.solve(parsed);
+      sol = window.KGSolverPDF.solve(parsed);
+      return window.KGStepBuilder && window.KGStepBuilder.trimAxesToContent
+        ? window.KGStepBuilder.trimAxesToContent(sol, 5)
+        : sol;
     }
     if (
       parsed.type === 'double_transformation' ||
@@ -857,7 +864,10 @@
       parsed.type === 'rotation_frontala' ||
       parsed.type === 'rotation_horizontala'
     ) {
-      return window.KGSolverTransformacija.solve(parsed);
+      sol = window.KGSolverTransformacija.solve(parsed);
+      return window.KGStepBuilder && window.KGStepBuilder.trimAxesToContent
+        ? window.KGStepBuilder.trimAxesToContent(sol, 5)
+        : sol;
     }
     if (
       parsed.type === 'solid_in_plane' ||
@@ -867,7 +877,10 @@
       parsed.type === 'tetrahedron_edge_line' ||
       parsed.type === 'cone_cylinder_plane'
     ) {
-      return window.KGSolverProjiciranje.solve(parsed);
+      sol = window.KGSolverProjiciranje.solve(parsed);
+      return window.KGStepBuilder && window.KGStepBuilder.trimAxesToContent
+        ? window.KGStepBuilder.trimAxesToContent(sol, 5)
+        : sol;
     }
     throw new Error('Nisam prepoznao tip zadatka. Provjeri podatke ili koristi "Brzi unos".');
   }

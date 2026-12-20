@@ -140,32 +140,54 @@ window.KGRenderer = (function () {
         fill: 'none', stroke: '#334155', 'stroke-width': 0.55
       }, gBorder);
 
-      const zw = 130, zh = 22;
-      const zx = G.A3_W - 5 - zw;
-      const zy = G.A3_H - 5 - zh;
+      // Standard UNTZ Mašinski fakultet A3 zaglavlje: širina 180 mm × visina 55.25 mm (donji desni ugao)
+      const zw = 180, zh = 55.25;
+      const zx = G.A3_W - 5 - zw; // 235 mm
+      const zy = G.A3_H - 5 - zh; // 236.75 mm
 
-      el('rect', { x: zx, y: zy, width: zw, height: zh, fill: 'rgba(255,255,255,0.92)', stroke: '#334155', 'stroke-width': 0.45 }, gBorder);
-      el('line', { x1: zx, y1: zy + 8, x2: zx + zw, y2: zy + 8, stroke: '#334155', 'stroke-width': 0.3 }, gBorder);
-      el('line', { x1: zx, y1: zy + 15, x2: zx + zw, y2: zy + 15, stroke: '#334155', 'stroke-width': 0.3 }, gBorder);
-      el('line', { x1: zx + 82, y1: zy + 8, x2: zx + 82, y2: zy + zh, stroke: '#334155', 'stroke-width': 0.3 }, gBorder);
+      el('rect', { x: zx, y: zy, width: zw, height: zh, fill: 'rgba(255,255,255,0.94)', stroke: '#334155', 'stroke-width': 0.55 }, gBorder);
+      // Horizontal grid lines matching 55.25 mm UNTZ zaglavlje rows
+      [11, 22, 33, 44].forEach(dy => {
+        el('line', { x1: zx, y1: zy + dy, x2: zx + zw, y2: zy + dy, stroke: '#334155', 'stroke-width': 0.3 }, gBorder);
+      });
+      // Vertical dividers
+      el('line', { x1: zx + 60, y1: zy + 11, x2: zx + 60, y2: zy + zh, stroke: '#334155', 'stroke-width': 0.3 }, gBorder);
+      el('line', { x1: zx + 125, y1: zy + 11, x2: zx + 125, y2: zy + zh, stroke: '#334155', 'stroke-width': 0.3 }, gBorder);
 
-      const t1 = el('text', { x: zx + 3, y: zy + 5.5, fill: '#0f172a', 'font-size': 3.6, 'font-weight': 700, 'font-family': 'sans-serif' }, gBorder);
-      t1.textContent = 'UNTZ · Mašinski fakultet — Konstruktivna geometrija';
+      const t1 = el('text', { x: zx + 4, y: zy + 7.2, fill: '#0f172a', 'font-size': 4.1, 'font-weight': 700, 'font-family': 'sans-serif' }, gBorder);
+      t1.textContent = 'UNIVERZITET U TUZLI · MAŠINSKI FAKULTET — KONSTRUKTIVNA GEOMETRIJA';
 
-      const titleStr = (state.meta.title || 'II Parcijalni ispit').slice(0, 42);
-      const t2 = el('text', { x: zx + 3, y: zy + 12.8, fill: '#334155', 'font-size': 3.1, 'font-family': 'sans-serif' }, gBorder);
+      const titleStr = (state.meta.title || 'Grafički rad / Test').slice(0, 52);
+      const t2 = el('text', { x: zx + 4, y: zy + 18.0, fill: '#334155', 'font-size': 3.3, 'font-weight': 600, 'font-family': 'sans-serif' }, gBorder);
       t2.textContent = titleStr;
 
-      const t3 = el('text', { x: zx + 84.5, y: zy + 12.8, fill: '#0f172a', 'font-size': 3.0, 'font-family': 'ui-monospace, monospace' }, gBorder);
+      const t3 = el('text', { x: zx + 128, y: zy + 18.0, fill: '#0f172a', 'font-size': 3.2, 'font-family': 'ui-monospace, monospace' }, gBorder);
       t3.textContent = 'Format: A3 (1:1)';
 
       const ox = state.meta.origin ? state.meta.origin.ox : 180;
       const oy = state.meta.origin ? state.meta.origin.oy : 150;
-      const t4 = el('text', { x: zx + 3, y: zy + 19.8, fill: '#475569', 'font-size': 2.9, 'font-family': 'ui-monospace, monospace' }, gBorder);
+      const t4 = el('text', { x: zx + 4, y: zy + 29.0, fill: '#475569', 'font-size': 3.1, 'font-family': 'ui-monospace, monospace' }, gBorder);
       t4.textContent = `Ishodište: O(${G.fmt(ox)}, ${G.fmt(oy)}) mm`;
 
-      const t5 = el('text', { x: zx + 84.5, y: zy + 19.8, fill: '#475569', 'font-size': 2.9, 'font-family': 'ui-monospace, monospace' }, gBorder);
+      const t4b = el('text', { x: zx + 63, y: zy + 29.0, fill: '#475569', 'font-size': 3.1, 'font-family': 'sans-serif' }, gBorder);
+      t4b.textContent = 'Zaglavlje: 180 × 55.25 mm';
+
+      const t5 = el('text', { x: zx + 128, y: zy + 29.0, fill: '#0f172a', 'font-size': 3.1, 'font-family': 'ui-monospace, monospace' }, gBorder);
       t5.textContent = `Korak: ${state.currentStep}/${state.steps.length}`;
+
+      const t6 = el('text', { x: zx + 4, y: zy + 40.0, fill: '#64748b', 'font-size': 3.0, 'font-family': 'sans-serif' }, gBorder);
+      t6.textContent = 'Student / Indeks:';
+      const t7 = el('text', { x: zx + 63, y: zy + 40.0, fill: '#64748b', 'font-size': 3.0, 'font-family': 'sans-serif' }, gBorder);
+      t7.textContent = 'Pregledao:';
+      const t8 = el('text', { x: zx + 128, y: zy + 40.0, fill: '#64748b', 'font-size': 3.0, 'font-family': 'sans-serif' }, gBorder);
+      t8.textContent = 'Razmjera: 1 : 1';
+
+      const t9 = el('text', { x: zx + 4, y: zy + 51.0, fill: '#64748b', 'font-size': 2.9, 'font-family': 'sans-serif' }, gBorder);
+      t9.textContent = 'Datum: 2026./2027.';
+      const t10 = el('text', { x: zx + 63, y: zy + 51.0, fill: '#64748b', 'font-size': 2.9, 'font-family': 'sans-serif' }, gBorder);
+      t10.textContent = 'List br.:';
+      const t11 = el('text', { x: zx + 128, y: zy + 51.0, fill: '#64748b', 'font-size': 2.9, 'font-family': 'sans-serif' }, gBorder);
+      t11.textContent = 'Ocjena:';
     }
 
     function styleAttrs(style, isActive) {

@@ -158,8 +158,9 @@ window.KGStepBuilder = (function () {
     // Explicit A3 origin setup: measure ox from left edge of A3 and oy from bottom edge of A3!
     function addOriginMeasurement(phaseName) {
       const ph = phaseName || 'Postavljanje ishodišta O na A3';
-      const xEdgeStart = { x: 0, y: G.A3_H - 12 };
-      const xEdgeEnd = { x: monge.x0, y: G.A3_H - 12 };
+      // Measure ox along top margin (y = 11 mm from top) so it never overlaps the 55.25 mm bottom-right zaglavlje!
+      const xEdgeStart = { x: 0, y: 11 };
+      const xEdgeEnd = { x: monge.x0, y: 11 };
       const yEdgeStart = { x: 12, y: G.A3_H };
       const yEdgeEnd = { x: 12, y: monge.y0 };
 
@@ -222,6 +223,7 @@ window.KGStepBuilder = (function () {
         "x (H''/F')",
         { tool: 'setsquare', perp: { at: { x: 12, y: monge.y0 }, a: { x: 12, y: G.A3_H }, b: { x: 12, y: 12 }, label: '⊥ rub A3' } }
       );
+      steps[steps.length - 1].isMongeAxis = 'x';
       addLine(
         ph,
         `Povuci vertikalnu osu P''/P' na ox = ${G.fmt(monge.ox)} mm`,
@@ -235,6 +237,7 @@ window.KGStepBuilder = (function () {
           perp: { at: { x: monge.x0, y: monge.y0 }, a: { x: x1, y: monge.y0 }, b: { x: x2, y: monge.y0 }, label: '⊥ x-osa' }
         }
       );
+      steps[steps.length - 1].isMongeAxis = 'y';
       addPoint(
         ph,
         `Označi ishodište O(${G.fmt(monge.ox)}, ${G.fmt(monge.oy)})`,
@@ -260,20 +263,23 @@ window.KGStepBuilder = (function () {
     }
 
     // Oblique projection axes (kosa projekcija: +x desno, +z gore, +y dole-lijevo pod uglom -xy)
-    function addObliqueAxes(spanX = 75, spanY = 75, spanZ = 75, angleDeg = 45, yScale = 1) {
+    function addObliqueAxes(spanX = 75, spanY = 75, spanZ = 75, angleDeg = 45, yScale = 1, firstOctantOnly = false) {
       const ph = 'Postavljanje ishodišta O i osa kose projekcije';
       addOriginMeasurement(ph);
       const rad = G.deg2rad(angleDeg);
       const uY = { x: -Math.cos(rad) * yScale, y: Math.sin(rad) * yScale };
       const O = { x: monge.x0, y: monge.y0 };
+      const negX = firstOctantOnly ? 10 : spanX;
+      const negY = firstOctantOnly ? 10 : spanY;
+      const negZ = firstOctantOnly ? 10 : spanZ;
 
-      addLine(ph, `Povuci osu x (horizontalno kroz oy = ${G.fmt(monge.oy)} mm)`, `Kroz visinu oy = ${G.fmt(monge.oy)} mm povuci horizontalnu osu x (+x desno, −x lijevo).`, { x: O.x - spanX, y: O.y }, { x: O.x + spanX, y: O.y }, 'axis', 'x', { tool: 'ruler' });
-      addLine(ph, `Povuci osu z (okomito na x u ox = ${G.fmt(monge.ox)} mm)`, `Trokutom pod 90° na osu x kroz ox = ${G.fmt(monge.ox)} mm povuci vertikalnu osu z (+z gore, −z dole).`, { x: O.x, y: O.y + spanZ }, { x: O.x, y: O.y - spanZ }, 'axis', 'z', {
-        tool: 'setsquare', perp: { at: O, a: { x: O.x - spanX, y: O.y }, b: { x: O.x + spanX, y: O.y }, label: '⊥ x' }
+      addLine(ph, `Povuci osu x (horizontalno kroz oy = ${G.fmt(monge.oy)} mm)`, `Kroz visinu oy = ${G.fmt(monge.oy)} mm povuci horizontalnu osu x (+x desno${firstOctantOnly ? '' : ', −x lijevo'}).`, { x: O.x - negX, y: O.y }, { x: O.x + spanX, y: O.y }, 'axis', 'x', { tool: 'ruler' });
+      addLine(ph, `Povuci osu z (okomito na x u ox = ${G.fmt(monge.ox)} mm)`, `Trokutom pod 90° na osu x kroz ox = ${G.fmt(monge.ox)} mm povuci vertikalnu osu z (+z gore${firstOctantOnly ? '' : ', −z dole'}).`, { x: O.x, y: O.y + negZ }, { x: O.x, y: O.y - spanZ }, 'axis', 'z', {
+        tool: 'setsquare', perp: { at: O, a: { x: O.x - negX, y: O.y }, b: { x: O.x + spanX, y: O.y }, label: '⊥ x' }
       });
       const yPosEnd = { x: O.x + uY.x * spanY, y: O.y + uY.y * spanY };
-      const yNegEnd = { x: O.x - uY.x * spanY, y: O.y - uY.y * spanY };
-      addLine(ph, `Povuci kosu osu y pod uglom −xy = ${angleDeg}°${yScale !== 1 ? ` (skraćenje ${yScale})` : ' (bez skraćenja)'}`, `Postavi trokut/uglomjer na ${angleDeg}° ispod −x ose kroz O i povuci osu y (+y dole-lijevo, −y gore-desno).`, yNegEnd, yPosEnd, 'axis', 'y', { tool: 'ruler' });
+      const yNegEnd = { x: O.x - uY.x * negY, y: O.y - uY.y * negY };
+      addLine(ph, `Povuci kosu osu y pod uglom −xy = ${angleDeg}°${yScale !== 1 ? ` (skraćenje ${yScale})` : ' (bez skraćenja)'}`, `Postavi trokut/uglomjer na ${angleDeg}° ispod −x ose kroz O i povuci osu y (+y dole-lijevo${firstOctantOnly ? '' : ', −y gore-desno'}).`, yNegEnd, yPosEnd, 'axis', 'y', { tool: 'ruler' });
       addPoint(ph, `Označi ishodište O(${G.fmt(monge.ox)}, ${G.fmt(monge.oy)})`, `Presjek osa x, y, z je ishodište O kose projekcije.`, O, 'O', 'origin');
 
       return {
@@ -344,5 +350,96 @@ window.KGStepBuilder = (function () {
     };
   }
 
-  return { create };
+  // Exact SVG-mm bounding box of any primitive (samples actual arc sweep instead of full circle!)
+  function expandBBoxByPrim(bb, p) {
+    if (!p) return;
+    const add = (x, y) => {
+      if (!isFinite(x) || !isFinite(y)) return;
+      if (x < bb.minX) bb.minX = x;
+      if (x > bb.maxX) bb.maxX = x;
+      if (y < bb.minY) bb.minY = y;
+      if (y > bb.maxY) bb.maxY = y;
+    };
+    if (p.type === 'circle') {
+      add(p.cx - p.r, p.cy - p.r);
+      add(p.cx + p.r, p.cy + p.r);
+    } else if (p.type === 'ellipse') {
+      const th = G.deg2rad(p.rotDeg || 0);
+      const c = Math.cos(th), s = Math.sin(th);
+      const hx = Math.hypot(p.rx * c, p.ry * s);
+      const hy = Math.hypot(p.rx * s, p.ry * c);
+      add(p.cx - hx, p.cy - hy);
+      add(p.cx + hx, p.cy + hy);
+    } else if (p.type === 'arc') {
+      add(p.x1, p.y1);
+      add(p.x2, p.y2);
+      if (isFinite(p.cx) && isFinite(p.cy) && isFinite(p.r)) {
+        const a1 = Math.atan2(p.y1 - p.cy, p.x1 - p.cx);
+        const a2 = Math.atan2(p.y2 - p.cy, p.x2 - p.cx);
+        let diff = a2 - a1;
+        while (diff > Math.PI) diff -= 2 * Math.PI;
+        while (diff < -Math.PI) diff += 2 * Math.PI;
+        if (p.sweep === 1 && diff < 0) diff += 2 * Math.PI;
+        if (p.sweep === 0 && diff > 0) diff -= 2 * Math.PI;
+        for (let k = 1; k < 12; k++) {
+          const a = a1 + diff * (k / 12);
+          add(p.cx + p.r * Math.cos(a), p.cy + p.r * Math.sin(a));
+        }
+      }
+    } else if (p.type === 'path' && Array.isArray(p.pts)) {
+      p.pts.forEach(pt => add(pt.x, pt.y));
+    } else if (p.x1 !== undefined) {
+      add(p.x1, p.y1);
+      add(p.x2, p.y2);
+    } else if (p.x !== undefined) {
+      add(p.x, p.y);
+    }
+  }
+
+  function computeStepsBBox(steps, skipAxes = false) {
+    const bb = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    (steps || []).forEach(st => {
+      if (st.ignoreInBBox) return;
+      if (skipAxes && st.isMongeAxis) return;
+      expandBBoxByPrim(bb, st.prim);
+    });
+    return bb;
+  }
+
+  // Trim oversized Monge x / P axes so they tightly frame the actual drawing (+ pad mm)
+  function trimAxesToContent(sol, pad = 6) {
+    if (!sol || !sol.steps || !sol.monge) return sol;
+    const hasMongeAxes = sol.steps.some(st => st.isMongeAxis);
+    if (!hasMongeAxes) return sol;
+    const bb = computeStepsBBox(sol.steps, true);
+    if (!isFinite(bb.minX)) return sol;
+    const x0 = sol.monge.x0, y0 = sol.monge.y0;
+    const x1 = Math.max(20, Math.min(bb.minX - pad, x0 - 10));
+    const x2 = Math.min(G.A3_W - 5, Math.max(bb.maxX + pad, x0 + 10));
+    const y1 = Math.max(5, Math.min(bb.minY - pad, y0 - 10));
+    const y2 = Math.min(G.A3_H - 5, Math.max(bb.maxY + pad, y0 + 10));
+
+    sol.steps.forEach(st => {
+      if (st.isMongeAxis === 'x' && st.prim && st.prim.type === 'line') {
+        st.prim.x1 = x1;
+        st.prim.x2 = x2;
+        if (st.metrics && st.metrics[0]) {
+          st.metrics[0].val = `${G.fmt(Math.abs(x2 - x1))} mm`;
+        }
+      } else if (st.isMongeAxis === 'y' && st.prim && st.prim.type === 'line') {
+        st.prim.y1 = y1;
+        st.prim.y2 = y2;
+        if (st.metrics && st.metrics[0]) {
+          st.metrics[0].val = `${G.fmt(Math.abs(y2 - y1))} mm`;
+        }
+        if (st.guide && st.guide.perp) {
+          st.guide.perp.a = { x: x1, y: y0 };
+          st.guide.perp.b = { x: x2, y: y0 };
+        }
+      }
+    });
+    return sol;
+  }
+
+  return { create, expandBBoxByPrim, computeStepsBBox, trimAxesToContent };
 })();
