@@ -26,6 +26,9 @@ const files = [
   'js/solvers/transformacija.js',
   'js/solvers/projiciranje.js',
   'js/solvers/pdfTasks.js',
+  'js/grafickiData.js',
+  'js/solvers/grafickiBasic.js',
+  'js/solvers/grafickiSections.js',
   'js/wizard.js'
 ];
 
@@ -51,6 +54,13 @@ const Wizard = ctx.KGWizard;
 const Presets = ctx.KGPresets;
 
 function runSolver(parsed) {
+  if (parsed.type === 'graficki_task') {
+    const task = ctx.KGGrafickiData.TASKS[parsed.grafickiId];
+    const copy = Object.assign({}, task, { origin: parsed.origin || task.origin });
+    const sn = copy.spec && copy.spec.solver;
+    if (sn === 'ch6' || sn === 'ch7') return ctx.KGSolverGrafickiSections.solve(copy);
+    return ctx.KGSolverGrafickiBasic.solve(copy);
+  }
   if (parsed.type === 'pdf_task') {
     return ctx.KGSolverPDF.solve(parsed);
   }
@@ -83,6 +93,16 @@ function checkStepsValid(name, sol) {
     }
     if (p.r !== undefined && p.r < 0) throw new Error(`Negativan radijus r=${p.r}`);
     if (p.rx !== undefined && (p.rx < 0 || p.ry < 0)) throw new Error(`Negativne poluose elipse`);
+    if (p.type === 'path') {
+      if (!Array.isArray(p.pts) || p.pts.length < 2) {
+        throw new Error(`Korak ${st.index} (${st.title}) ima path bez tačaka`);
+      }
+      for (const pt of p.pts) {
+        if (!pt || typeof pt.x !== 'number' || typeof pt.y !== 'number' || !isFinite(pt.x) || !isFinite(pt.y)) {
+          throw new Error(`Korak ${st.index} (${st.title}) ima neispravnu path tačku: ${JSON.stringify(pt)}`);
+        }
+      }
+    }
     if (String(st.title).includes('NaN') || String(st.desc).includes('NaN')) {
       throw new Error(`NaN u tekstu koraka ${st.index}: ${st.title}`);
     }
@@ -705,6 +725,63 @@ for (const [id, mustContain, desc] of explicitChecks) {
       if (!allTxt.includes(token)) {
         throw new Error(`${id} ne sadrži eksplicitni korak "${token}" (ukupno ${sol.steps.length} koraka)`);
       }
+    }
+  });
+}
+
+// ==================== 8. GRAFIČKI RADOVI: SVIH 109 STUDENATA & SVIH 87 ZADATAKA ====================
+const Graficki = ctx.KGGrafickiData;
+
+testCase('Grafički: baza sadrži tačno 109 studenata i normalizeIndex radi za sve formate', () => {
+  const allStudents = Object.values(Graficki.STUDENTS);
+  if (allStudents.length !== 109) throw new Error(`Očekivano 109 studenata, pronađeno ${allStudents.length}`);
+  if (Graficki.normalizeIndex('ii-6/26') !== 'II-6/26') throw new Error('normalizeIndex failed lowercase');
+  if (Graficki.normalizeIndex(' II 6 / 26 ') !== 'II-6/26') throw new Error('normalizeIndex failed spaces');
+  if (Graficki.normalizeIndex('II-6') !== 'II-6/26') throw new Error('normalizeIndex failed short form');
+  const s50 = Graficki.findStudent('ii-6/26');
+  if (!s50 || s50.rbr !== 50) throw new Error('Student II-6/26 nije pronađen ili rbr != 50');
+
+  for (const st of allStudents) {
+    let totalTasks = 0;
+    for (let rad = 1; rad <= 7; rad++) {
+      const items = Graficki.getStudentTasksForRad(st, rad);
+      const expected = rad === 1 ? 3 : 4;
+      if (items.length !== expected) {
+        throw new Error(`Student ${st.index} rad ${rad} ima ${items.length} zadataka umjesto ${expected}`);
+      }
+      for (const it of items) {
+        if (!it.task) throw new Error(`Student ${st.index} rad ${rad} ima neriješen zadatak ${it.taskKey}`);
+      }
+      totalTasks += items.length;
+    }
+    if (totalTasks !== 27) throw new Error(`Student ${st.index} ima ${totalTasks} zadataka umjesto 27`);
+  }
+});
+
+const grafTaskList = Object.values(Graficki.TASKS);
+testCase(`Grafički: baza ima svih 87 unikatnih zadataka (${grafTaskList.length})`, () => {
+  if (grafTaskList.length !== 87) throw new Error(`Očekivano 87 zadataka, pronađeno ${grafTaskList.length}`);
+});
+
+for (const t of grafTaskList) {
+  testCase(`Grafički Zadatak ${t.id} (Rad ${t.rad}): ${t.title}`, () => {
+    let parsed;
+    if (t.presetText) {
+      parsed = Parser.parse(t.presetText);
+      if (parsed.errors && parsed.errors.length) throw new Error(`Parser errors: ${parsed.errors.join('; ')}`);
+      parsed.origin = Object.assign({}, t.origin);
+    } else if (t.parsedDirect) {
+      parsed = JSON.parse(JSON.stringify(t.parsedDirect));
+      parsed.origin = Object.assign({}, t.origin);
+    } else {
+      parsed = { type: 'graficki_task', grafickiId: t.id, label: t.title, origin: Object.assign({}, t.origin) };
+    }
+    const sol = runSolver(parsed);
+    checkStepsValid(`Grafički ${t.id}`, sol);
+    // Svaki zadatak MORA imati eksplicitne korake postavljanja ishodišta O(ox, oy) na A3!
+    const headTxt = sol.steps.slice(0, 6).map(s => `${s.phase} | ${s.title}`).join('\n');
+    if (!headTxt.includes('ox') || !headTxt.includes('oy')) {
+      throw new Error(`Zadatak ${t.id} nema eksplicitne korake mjerenja ishodišta ox/oy na početku!`);
     }
   });
 }

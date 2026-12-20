@@ -131,27 +131,101 @@ window.KGStepBuilder = (function () {
       });
     }
 
-    // Standard Monge axes — strictly 1 line per step!
+    function addPath(phase, title, desc, pts, style = 'visible', label = '', guide = null, closed = false) {
+      const clean = (pts || []).filter(p => p && isFinite(p.x) && isFinite(p.y));
+      if (clean.length < 2) return;
+      let totalLen = 0;
+      for (let i = 1; i < clean.length; i++) totalLen += G.dist2(clean[i - 1], clean[i]);
+      if (closed && clean.length > 2) totalLen += G.dist2(clean[clean.length - 1], clean[0]);
+      steps.push({
+        index: steps.length + 1,
+        kind: 'path',
+        kindLabel: style === 'hidden' ? 'NEVIDLJ.' : (style === 'visible' ? 'KRIVULJA' : 'LINIJA'),
+        phase,
+        title,
+        desc,
+        guide: guide || null,
+        prim: { type: 'path', pts: clean.map(p => ({ x: p.x, y: p.y })), closed: Boolean(closed), style, label },
+        metrics: [
+          { label: 'Dužina krivulje', val: `${G.fmt(totalLen)} mm` },
+          { label: 'Tačaka na krivulji', val: `${clean.length}` },
+          { label: 'Početak (A3)', val: paperCoordsStr(clean[0]) },
+          { label: 'Kraj (A3)', val: paperCoordsStr(clean[clean.length - 1]) }
+        ]
+      });
+    }
+
+    // Explicit A3 origin setup: measure ox from left edge of A3 and oy from bottom edge of A3!
+    function addOriginMeasurement(phaseName) {
+      const ph = phaseName || 'Postavljanje ishodišta O na A3';
+      const xEdgeStart = { x: 0, y: G.A3_H - 12 };
+      const xEdgeEnd = { x: monge.x0, y: G.A3_H - 12 };
+      const yEdgeStart = { x: 12, y: G.A3_H };
+      const yEdgeEnd = { x: 12, y: monge.y0 };
+
+      steps.push({
+        index: steps.length + 1,
+        kind: 'line',
+        kindLabel: 'ISHODIŠTE',
+        phase: ph,
+        title: `Odmjeri ox = ${G.fmt(monge.ox)} mm od lijevog ruba A3`,
+        desc: `Prisloni lenjir uz donji dio lijevog ruba A3 hamer papira (X = 0 mm) i odmjeri tačno ${G.fmt(monge.ox)} mm udesno — tu prolazi vertikalna osa ishodišta O.`,
+        ignoreInBBox: true,
+        guide: {
+          tool: 'ruler',
+          measure: { a: xEdgeStart, b: xEdgeEnd, label: `ODMJERI ox=${G.fmt(monge.ox)} mm`, tool: 'ruler' }
+        },
+        prim: { type: 'line', x1: xEdgeStart.x, y1: xEdgeStart.y, x2: xEdgeEnd.x, y2: xEdgeEnd.y, style: 'construction', label: `ox=${G.fmt(monge.ox)}` },
+        metrics: [
+          { label: 'Od lijevog ruba A3 (ox)', val: `${G.fmt(monge.ox)} mm` },
+          { label: 'Format papira', val: 'A3 (420 × 297 mm)' }
+        ]
+      });
+
+      steps.push({
+        index: steps.length + 1,
+        kind: 'line',
+        kindLabel: 'ISHODIŠTE',
+        phase: ph,
+        title: `Odmjeri oy = ${G.fmt(monge.oy)} mm od donjeg ruba A3`,
+        desc: `Prisloni lenjir uz lijevi rub A3 hamer papira od donjeg ruba (Y = 0 mm) i odmjeri tačno ${G.fmt(monge.oy)} mm prema gore — tu prolazi horizontalna osa x.`,
+        ignoreInBBox: true,
+        guide: {
+          tool: 'ruler',
+          measure: { a: yEdgeStart, b: yEdgeEnd, label: `ODMJERI oy=${G.fmt(monge.oy)} mm`, tool: 'ruler' }
+        },
+        prim: { type: 'line', x1: yEdgeStart.x, y1: yEdgeStart.y, x2: yEdgeEnd.x, y2: yEdgeEnd.y, style: 'construction', label: `oy=${G.fmt(monge.oy)}` },
+        metrics: [
+          { label: 'Od donjeg ruba A3 (oy)', val: `${G.fmt(monge.oy)} mm` },
+          { label: 'Format papira', val: 'A3 (420 × 297 mm)' }
+        ]
+      });
+    }
+
+    // Standard Monge axes — strictly 1 line per step, starting with A3 origin setup!
     function addMongeAxes(spanLeft = 110, spanRight = 130, spanUp = 115, spanDown = 115) {
+      const ph = 'Postavljanje ishodišta O na A3';
+      addOriginMeasurement(ph);
+
       const x1 = Math.max(12, monge.x0 - spanLeft);
       const x2 = Math.min(G.A3_W - 12, monge.x0 + spanRight);
       const y1 = Math.max(12, monge.y0 - spanUp);
       const y2 = Math.min(G.A3_H - 12, monge.y0 + spanDown);
 
       addLine(
-        'Ose projekcije',
-        'Povuci osu x (granica H / F)',
-        `Od donjeg ruba A3 papira odmjeri lenjirom ${G.fmt(monge.oy)} mm i povuci horizontalnu osu x (F' / H'').`,
+        ph,
+        `Povuci osu x (H''/F') na visini oy = ${G.fmt(monge.oy)} mm`,
+        `Postavi trokut pod 90° na lijevi rub papira u tački oy = ${G.fmt(monge.oy)} mm i povuci horizontalnu osu x (granica H i F).`,
         { x: x1, y: monge.y0 },
         { x: x2, y: monge.y0 },
         'axis',
         "x (H''/F')",
-        { tool: 'ruler' }
+        { tool: 'setsquare', perp: { at: { x: 12, y: monge.y0 }, a: { x: 12, y: G.A3_H }, b: { x: 12, y: 12 }, label: '⊥ rub A3' } }
       );
       addLine(
-        'Ose projekcije',
-        'Povuci vertikalnu osu y/z kroz ishodište O',
-        `Od lijevog ruba A3 papira odmjeri ${G.fmt(monge.ox)} mm i trokutom pod 90° na x-osu povuci vertikalnu osu.`,
+        ph,
+        `Povuci vertikalnu osu P''/P' na ox = ${G.fmt(monge.ox)} mm`,
+        `Postavi trokut pod 90° na x-osu na udaljenosti ox = ${G.fmt(monge.ox)} mm od lijevog ruba i povuci vertikalnu osu y/z.`,
         { x: monge.x0, y: y1 },
         { x: monge.x0, y: y2 },
         'axis',
@@ -162,13 +236,56 @@ window.KGStepBuilder = (function () {
         }
       );
       addPoint(
-        'Ose projekcije',
-        'Označi ishodište O',
-        `Presjek osa je ishodište O(${G.fmt(monge.ox)}, ${G.fmt(monge.oy)}) mm na A3 listu.`,
+        ph,
+        `Označi ishodište O(${G.fmt(monge.ox)}, ${G.fmt(monge.oy)})`,
+        `Presjek osa je ishodište O(${G.fmt(monge.ox)}, ${G.fmt(monge.oy)}) mm od lijevog i donjeg ruba A3 lista.`,
         { x: monge.x0, y: monge.y0 },
         'O',
         'origin'
       );
+    }
+
+    // Planar origin setup for Grafički I (basic geometric constructions)
+    function addPlanarOrigin(label = 'O') {
+      const ph = 'Postavljanje ishodišta O na A3';
+      addOriginMeasurement(ph);
+      addPoint(
+        ph,
+        `Označi polaznu tačku ${label}(${G.fmt(monge.ox)}, ${G.fmt(monge.oy)})`,
+        `Na presjeku mjera ox = ${G.fmt(monge.ox)} mm od lijevog ruba i oy = ${G.fmt(monge.oy)} mm od donjeg ruba označi tačku ${label}.`,
+        { x: monge.x0, y: monge.y0 },
+        label,
+        'origin'
+      );
+    }
+
+    // Oblique projection axes (kosa projekcija: +x desno, +z gore, +y dole-lijevo pod uglom -xy)
+    function addObliqueAxes(spanX = 75, spanY = 75, spanZ = 75, angleDeg = 45, yScale = 1) {
+      const ph = 'Postavljanje ishodišta O i osa kose projekcije';
+      addOriginMeasurement(ph);
+      const rad = G.deg2rad(angleDeg);
+      const uY = { x: -Math.cos(rad) * yScale, y: Math.sin(rad) * yScale };
+      const O = { x: monge.x0, y: monge.y0 };
+
+      addLine(ph, `Povuci osu x (horizontalno kroz oy = ${G.fmt(monge.oy)} mm)`, `Kroz visinu oy = ${G.fmt(monge.oy)} mm povuci horizontalnu osu x (+x desno, −x lijevo).`, { x: O.x - spanX, y: O.y }, { x: O.x + spanX, y: O.y }, 'axis', 'x', { tool: 'ruler' });
+      addLine(ph, `Povuci osu z (okomito na x u ox = ${G.fmt(monge.ox)} mm)`, `Trokutom pod 90° na osu x kroz ox = ${G.fmt(monge.ox)} mm povuci vertikalnu osu z (+z gore, −z dole).`, { x: O.x, y: O.y + spanZ }, { x: O.x, y: O.y - spanZ }, 'axis', 'z', {
+        tool: 'setsquare', perp: { at: O, a: { x: O.x - spanX, y: O.y }, b: { x: O.x + spanX, y: O.y }, label: '⊥ x' }
+      });
+      const yPosEnd = { x: O.x + uY.x * spanY, y: O.y + uY.y * spanY };
+      const yNegEnd = { x: O.x - uY.x * spanY, y: O.y - uY.y * spanY };
+      addLine(ph, `Povuci kosu osu y pod uglom −xy = ${angleDeg}°${yScale !== 1 ? ` (skraćenje ${yScale})` : ' (bez skraćenja)'}`, `Postavi trokut/uglomjer na ${angleDeg}° ispod −x ose kroz O i povuci osu y (+y dole-lijevo, −y gore-desno).`, yNegEnd, yPosEnd, 'axis', 'y', { tool: 'ruler' });
+      addPoint(ph, `Označi ishodište O(${G.fmt(monge.ox)}, ${G.fmt(monge.oy)})`, `Presjek osa x, y, z je ishodište O kose projekcije.`, O, 'O', 'origin');
+
+      return {
+        O,
+        uY,
+        project(pt) {
+          return {
+            x: O.x + pt.x + pt.y * uY.x,
+            y: O.y - pt.z + pt.y * uY.y
+          };
+        }
+      };
     }
 
     // Plot a 3D point in 1st & 2nd projection (strictly 1 line/point per step, with visual ruler/perp guides!)
@@ -218,7 +335,11 @@ window.KGStepBuilder = (function () {
       addArc,
       addCircle,
       addEllipse,
+      addPath,
+      addOriginMeasurement,
       addMongeAxes,
+      addPlanarOrigin,
+      addObliqueAxes,
       addMongePoint
     };
   }

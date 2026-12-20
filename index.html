@@ -46,16 +46,159 @@
     </div>
   </section>
 
+  <!-- ==================== 1B. MODE PICKER ("Šta danas radimo?") ==================== -->
+  <section id="mode-screen" class="screen" aria-label="Izbor načina rada">
+    <div class="mode-shell">
+      <header class="mode-header">
+        <div class="brand-inline">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-name">KG Engine</span>
+          <span class="brand-sep">·</span>
+          <span class="brand-meta">UNTZ · A3 1:1 mm</span>
+        </div>
+        <h1 class="mode-question">Šta danas radimo?</h1>
+      </header>
+
+      <div class="mode-grid">
+        <button type="button" id="btn-mode-graficki" class="mode-tile mode-tile-graficki">
+          <div class="mode-tile-top">
+            <span class="mode-tile-tag">2026./2027. · I–VII</span>
+            <span class="mode-tile-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="5" r="2"/>
+                <path d="M10.8 6.8 5 21"/>
+                <path d="M13.2 6.8 19 21"/>
+                <path d="M7 15a8 8 0 0 0 10 0"/>
+              </svg>
+            </span>
+          </div>
+          <div class="mode-tile-body">
+            <span class="mode-tile-title">Grafički</span>
+            <span class="mode-tile-desc">Unesi svoj broj indeksa (npr. II-6/26) i otvori svih 7 dodijeljenih grafičkih radova korak po korak sa postavljanjem ishodišta.</span>
+          </div>
+          <div class="mode-tile-foot">
+            <span>Otvori po indeksu</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+          </div>
+        </button>
+
+        <button type="button" id="btn-mode-test" class="mode-tile mode-tile-test">
+          <div class="mode-tile-top">
+            <span class="mode-tile-tag">Parcijala · Rokovi</span>
+            <span class="mode-tile-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                <line x1="12" y1="22.08" x2="12" y2="12"/>
+              </svg>
+            </span>
+          </div>
+          <div class="mode-tile-body">
+            <span class="mode-tile-title">Test</span>
+            <span class="mode-tile-desc">Brzi unos zadatka sa testa (klik + brojevi), lijepljenje teksta ili otvaranje riješenih rokova i zadataka za vježbanje.</span>
+          </div>
+          <div class="mode-tile-foot">
+            <span>Otvori unos testa</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+          </div>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 1C. GRAFIČKI RADOVI SCREEN ==================== -->
+  <section id="graficki-screen" class="screen" aria-label="Grafički radovi">
+    <div class="graficki-shell">
+      <header class="graficki-header">
+        <div class="graficki-header-left">
+          <button type="button" id="btn-graficki-back" class="btn-icon-text" aria-label="Nazad na izbor">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            <span>Nazad</span>
+          </button>
+          <div class="brand-inline">
+            <span class="brand-dot" aria-hidden="true"></span>
+            <span class="brand-name">Grafički radovi</span>
+            <span class="brand-sep hide-xs">·</span>
+            <span class="brand-meta hide-xs">2026./2027.</span>
+          </div>
+        </div>
+        <button type="button" id="btn-change-index" class="graficki-index-pill hidden" title="Promijeni broj indeksa">
+          <span id="graficki-pill-code">II-6/26</span>
+          <span class="pill-swap">Promijeni</span>
+        </button>
+      </header>
+
+      <!-- Index Entry View -->
+      <div id="graficki-index-view" class="graficki-index-view">
+        <div class="graficki-index-card">
+          <div class="gidx-eyebrow">UNTZ · Mašinski fakultet · 109 studenata</div>
+          <h1 class="gidx-title">Unesi svoj broj indeksa</h1>
+          <p class="gidx-sub">Rimski broj smjera (I, II ili III) i broj indeksa, npr. <code>II-6/26</code>. Prikazat ćemo ti svih 7 grafičkih radova sa tvojim tačnim zadacima.</p>
+          <form id="graficki-index-form" class="gidx-form" autocomplete="off">
+            <input
+              id="graficki-index-input"
+              type="text"
+              placeholder="npr. II-6/26"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              enterkeyhint="go"
+            />
+            <button type="submit" class="btn-primary gidx-submit">
+              <span>Prikaži moje zadatke</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+            </button>
+          </form>
+          <div id="graficki-index-error" class="gate-error" aria-live="polite"></div>
+
+          <div class="gidx-suggest-wrap">
+            <div class="gidx-suggest-label" id="gidx-suggest-label">Brzi odabir indeksa:</div>
+            <div id="graficki-index-suggestions" class="gidx-suggest-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Student's 7-Radovi Dashboard -->
+      <div id="graficki-dashboard-view" class="graficki-dashboard hidden">
+        <div class="gdash-student-bar">
+          <div>
+            <div class="gdash-student-title">
+              <span id="gdash-student-index">II-6/26</span>
+              <span id="gdash-student-rbr" class="gdash-rbr">R.br. 50</span>
+            </div>
+            <div class="gdash-student-sub">Svih 7 grafičkih radova · 27 zadataka iz zbirke</div>
+          </div>
+          <div class="gdash-origin-switch" role="group" aria-label="Pozicija ishodišta na A3">
+            <button type="button" class="gorig-btn active" data-omode="centered" title="Jedan zadatak centriran na A3 za pregledno praćenje">Centrirano</button>
+            <button type="button" class="gorig-btn" data-omode="sheet" title="Tačna lijeva/desna pozicija za predaju više zadataka na A3 listu">Pozicija na A3 listu</button>
+          </div>
+        </div>
+
+        <div id="graficki-rad-tabs" class="grad-tabs" role="tablist" aria-label="Grafički radovi I do VII"></div>
+
+        <div id="graficki-rad-banner" class="grad-banner"></div>
+
+        <div id="graficki-tasks-grid" class="gtasks-grid"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- ==================== 2. TASK INPUT SCREEN ==================== -->
   <section id="input-screen" class="screen" aria-label="Unos zadatka">
     <div class="input-shell">
       <header class="input-header">
         <div class="input-header-top">
-          <div class="brand-inline">
-            <span class="brand-dot" aria-hidden="true"></span>
-            <span class="brand-name">KG Engine</span>
-            <span class="brand-sep">·</span>
-            <span class="brand-meta">A3 · 1:1 mm</span>
+          <div class="input-brand-group">
+            <button type="button" id="btn-input-back" class="btn-icon-text btn-back-compact" aria-label="Nazad na izbor">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+              <span class="hide-xs">Nazad</span>
+            </button>
+            <div class="brand-inline">
+              <span class="brand-dot" aria-hidden="true"></span>
+              <span class="brand-name">Test</span>
+              <span class="brand-sep">·</span>
+              <span class="brand-meta">A3 · 1:1 mm</span>
+            </div>
           </div>
           <div class="task-slot-switch" role="tablist" aria-label="Slot zadatka">
             <button type="button" class="slot-btn active" data-slot="1" role="tab" aria-selected="true">
@@ -467,6 +610,9 @@
   <script src="js/solvers/transformacija.js"></script>
   <script src="js/solvers/projiciranje.js"></script>
   <script src="js/solvers/pdfTasks.js"></script>
+  <script src="js/grafickiData.js"></script>
+  <script src="js/solvers/grafickiBasic.js"></script>
+  <script src="js/solvers/grafickiSections.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/wizard.js"></script>
   <script src="js/app.js"></script>

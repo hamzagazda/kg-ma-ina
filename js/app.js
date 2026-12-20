@@ -10,11 +10,36 @@
   const G = window.KGGeom;
   const Parser = window.KGParser;
   const Presets = window.KGPresets || [];
+  const Graficki = window.KGGrafickiData || null;
 
   // Screens
   const gateScreen = document.getElementById('gate-screen');
+  const modeScreen = document.getElementById('mode-screen');
+  const grafickiScreen = document.getElementById('graficki-screen');
   const inputScreen = document.getElementById('input-screen');
   const studioScreen = document.getElementById('studio-screen');
+
+  // Mode Picker DOM
+  const btnModeGraficki = document.getElementById('btn-mode-graficki');
+  const btnModeTest = document.getElementById('btn-mode-test');
+  const btnInputBack = document.getElementById('btn-input-back');
+
+  // Grafički DOM
+  const btnGrafickiBack = document.getElementById('btn-graficki-back');
+  const btnChangeIndex = document.getElementById('btn-change-index');
+  const grafickiPillCode = document.getElementById('graficki-pill-code');
+  const grafickiIndexView = document.getElementById('graficki-index-view');
+  const grafickiDashboardView = document.getElementById('graficki-dashboard-view');
+  const grafickiIndexForm = document.getElementById('graficki-index-form');
+  const grafickiIndexInput = document.getElementById('graficki-index-input');
+  const grafickiIndexError = document.getElementById('graficki-index-error');
+  const gidxSuggestLabel = document.getElementById('gidx-suggest-label');
+  const grafickiIndexSuggestions = document.getElementById('graficki-index-suggestions');
+  const gdashStudentIndex = document.getElementById('gdash-student-index');
+  const gdashStudentRbr = document.getElementById('gdash-student-rbr');
+  const grafickiRadTabs = document.getElementById('graficki-rad-tabs');
+  const grafickiRadBanner = document.getElementById('graficki-rad-banner');
+  const grafickiTasksGrid = document.getElementById('graficki-tasks-grid');
 
   // Gate DOM
   const gateForm = document.getElementById('gate-form');
@@ -141,6 +166,10 @@
   // App state
   const appState = {
     activeScreen: 'gate',
+    returnScreen: 'input', // 'input' | 'graficki'
+    currentStudent: null,
+    activeRad: 1,
+    grafickiOriginMode: 'centered', // 'centered' | 'sheet'
     activeSlot: 1,
     slotTexts: { 1: '', 2: '' },
     presetCategory: 'all',
@@ -246,12 +275,21 @@
     closeSheets();
     appState.activeScreen = name;
     gateScreen.classList.toggle('screen-active', name === 'gate');
+    if (modeScreen) modeScreen.classList.toggle('screen-active', name === 'mode');
+    if (grafickiScreen) grafickiScreen.classList.toggle('screen-active', name === 'graficki');
     inputScreen.classList.toggle('screen-active', name === 'input');
     studioScreen.classList.toggle('screen-active', name === 'studio');
-    if (name === 'studio' && !appState.hintDismissed) {
-      gestureHint.classList.remove('fade-out');
-      clearTimeout(appState.tapTimers.hint);
-      appState.tapTimers.hint = setTimeout(() => dismissGestureHint(), 4800);
+
+    if (name === 'studio') {
+      const backLabel = btnBackInput && btnBackInput.querySelector('span');
+      if (backLabel) {
+        backLabel.textContent = appState.returnScreen === 'graficki' ? 'Grafički' : 'Zadaci';
+      }
+      if (!appState.hintDismissed) {
+        gestureHint.classList.remove('fade-out');
+        clearTimeout(appState.tapTimers.hint);
+        appState.tapTimers.hint = setTimeout(() => dismissGestureHint(), 4800);
+      }
     }
   }
 
@@ -262,7 +300,7 @@
     if (ans === 'hamza' || ans === 'Hamza' || ans.toLowerCase() === 'hamza') {
       gateError.textContent = '';
       haptic(12);
-      showScreen('input');
+      showScreen('mode');
     } else {
       gateError.textContent = 'Netačan odgovor. Pokušaj ponovo.';
       haptic(30);
@@ -272,6 +310,281 @@
       gateInput.select();
     }
   });
+
+  // ==================== 1B. MODE PICKER ("Šta danas radimo?") ====================
+  if (btnModeGraficki) {
+    btnModeGraficki.addEventListener('click', () => {
+      haptic(10);
+      showScreen('graficki');
+      if (appState.currentStudent) {
+        showGrafickiDashboard(appState.currentStudent);
+      } else {
+        showGrafickiIndexEntry();
+      }
+    });
+  }
+
+  if (btnModeTest) {
+    btnModeTest.addEventListener('click', () => {
+      haptic(10);
+      appState.returnScreen = 'input';
+      showScreen('input');
+    });
+  }
+
+  if (btnInputBack) {
+    btnInputBack.addEventListener('click', () => {
+      haptic(8);
+      showScreen('mode');
+    });
+  }
+
+  // ==================== 1C. GRAFIČKI RADOVI (INDEX LOOKUP & DASHBOARD) ====================
+  function showGrafickiIndexEntry() {
+    if (!grafickiIndexView || !grafickiDashboardView) return;
+    grafickiIndexView.classList.remove('hidden');
+    grafickiDashboardView.classList.add('hidden');
+    if (btnChangeIndex) btnChangeIndex.classList.add('hidden');
+    if (grafickiIndexError) grafickiIndexError.textContent = '';
+    renderIndexSuggestions(grafickiIndexInput ? grafickiIndexInput.value : '');
+    if (grafickiIndexInput) {
+      setTimeout(() => grafickiIndexInput.focus(), 60);
+    }
+  }
+
+  function renderIndexSuggestions(query) {
+    if (!grafickiIndexSuggestions || !Graficki) return;
+    const q = String(query || '').trim();
+    let list;
+    if (!q) {
+      const defaults = ['II-6/26', 'III-7/26', 'I-26/26', 'II-1/26', 'I-1/26', 'III-18/26'];
+      list = defaults.map(k => Graficki.STUDENTS[k]).filter(Boolean);
+      if (gidxSuggestLabel) gidxSuggestLabel.textContent = 'Primjeri indeksa (ili počni kucati svoj):';
+    } else {
+      list = Graficki.searchStudents(q, 10);
+      if (gidxSuggestLabel) {
+        gidxSuggestLabel.textContent = list.length
+          ? `Pronađeni indeksi (${list.length}):`
+          : 'Nema poklapanja — provjeri format npr. II-6/26';
+      }
+    }
+    grafickiIndexSuggestions.innerHTML = '';
+    list.forEach(st => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gidx-chip';
+      btn.textContent = st.index;
+      btn.addEventListener('click', () => {
+        if (grafickiIndexInput) grafickiIndexInput.value = st.index;
+        selectStudent(st);
+        haptic(10);
+      });
+      grafickiIndexSuggestions.appendChild(btn);
+    });
+  }
+
+  function selectStudent(student) {
+    appState.currentStudent = student;
+    try { localStorage.setItem('kg_last_index', student.index); } catch (_) {}
+    showGrafickiDashboard(student);
+  }
+
+  function showGrafickiDashboard(student) {
+    if (!grafickiIndexView || !grafickiDashboardView || !Graficki) return;
+    grafickiIndexView.classList.add('hidden');
+    grafickiDashboardView.classList.remove('hidden');
+    if (btnChangeIndex) btnChangeIndex.classList.remove('hidden');
+    if (grafickiPillCode) grafickiPillCode.textContent = student.index;
+    if (gdashStudentIndex) gdashStudentIndex.textContent = student.index;
+    if (gdashStudentRbr) gdashStudentRbr.textContent = `R.br. ${student.rbr}`;
+
+    renderGrafickiRadTabs();
+    renderGrafickiRadContent();
+  }
+
+  function renderGrafickiRadTabs() {
+    if (!grafickiRadTabs || !Graficki || !appState.currentStudent) return;
+    grafickiRadTabs.innerHTML = '';
+    Graficki.RADOVI_META.forEach(rad => {
+      const count = (appState.currentStudent.radovi[String(rad.num)] || []).length;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `grad-tab${appState.activeRad === rad.num ? ' active' : ''}`;
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-selected', String(appState.activeRad === rad.num));
+      btn.innerHTML = `<span>${escHtml(rad.shortLabel)}</span><span class="grad-tab-count">${count}</span>`;
+      btn.addEventListener('click', () => {
+        appState.activeRad = rad.num;
+        haptic(8);
+        renderGrafickiRadTabs();
+        renderGrafickiRadContent();
+      });
+      grafickiRadTabs.appendChild(btn);
+    });
+  }
+
+  function renderGrafickiRadContent() {
+    if (!Graficki || !appState.currentStudent || !grafickiRadBanner || !grafickiTasksGrid) return;
+    const radMeta = Graficki.RADOVI_META.find(r => r.num === appState.activeRad);
+    const items = Graficki.getStudentTasksForRad(appState.currentStudent, appState.activeRad);
+    if (!radMeta) return;
+
+    const originExpl = appState.grafickiOriginMode === 'sheet'
+      ? 'Korak 1 i 2 pokazuju tačno mjerenje ishodišta O(ox, oy) za Lijevu/Desnu poziciju na A3 listu za predaju.'
+      : 'Korak 1 i 2 pokazuju mjerenje ishodišta O(ox, oy) centrirano na A3 za pregledno praćenje (možeš promijeniti na poziciju za list gore).';
+
+    grafickiRadBanner.innerHTML = `
+      <div class="grad-banner-title">${escHtml(radMeta.label)} — ${escHtml(radMeta.chapter)}</div>
+      <div class="grad-banner-note">${escHtml(radMeta.sheetNote)}</div>
+      <div class="grad-banner-origin">📐 ${escHtml(originExpl)}</div>
+    `;
+
+    grafickiTasksGrid.innerHTML = '';
+    items.forEach(entry => {
+      const t = entry.task;
+      const card = document.createElement('article');
+      card.className = 'gtask-card';
+      if (!t) {
+        card.innerHTML = `<div class="gtask-title">Zadatak ${escHtml(entry.taskKey)}</div><div class="gtask-warn">Zadatak nije pronađen u bazi.</div>`;
+        grafickiTasksGrid.appendChild(card);
+        return;
+      }
+
+      const useOrigin = appState.grafickiOriginMode === 'sheet'
+        ? { ox: entry.slot.ox, oy: entry.slot.oy }
+        : { ox: t.origin.ox, oy: t.origin.oy };
+
+      card.innerHTML = `
+        <div class="gtask-top">
+          <span class="gtask-id">Zadatak ${escHtml(t.id)}</span>
+          <span class="gtask-slot">${escHtml(entry.slot.pos)}</span>
+        </div>
+        <h3 class="gtask-title">${escHtml(t.title.replace(/^Zadatak\s+[\d.]+\s*[—–-]\s*/i, ''))}</h3>
+        <p class="gtask-desc">${escHtml(t.desc)}</p>
+        <div class="gtask-meta-row">
+          <span class="gtask-origin-chip">Ishodište O(${useOrigin.ox}, ${useOrigin.oy}) mm</span>
+        </div>
+        ${t.scanMissing ? `<div class="gtask-warn">⚠ Ova stranica je nedostajala u skeniranom PDF-u zbirke — koristi se standardni predložak zadatka; provjeri tačne brojeve u svojoj štampanoj zbirci.</div>` : ''}
+        <button type="button" class="btn-primary gtask-launch">
+          <span>Nacrtaj korak po korak</span>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+        </button>
+      `;
+
+      card.querySelector('.gtask-launch').addEventListener('click', () => {
+        haptic(10);
+        launchGrafickiTask(entry, useOrigin);
+      });
+      grafickiTasksGrid.appendChild(card);
+    });
+  }
+
+  function launchGrafickiTask(entry, useOrigin) {
+    const t = entry.task;
+    if (!t) return;
+    appState.returnScreen = 'graficki';
+
+    try {
+      let parsed;
+      if (t.presetText) {
+        parsed = Parser.parse(t.presetText);
+        if (parsed.errors && parsed.errors.length) {
+          throw new Error(parsed.errors.join('; '));
+        }
+        parsed.origin = { ox: useOrigin.ox, oy: useOrigin.oy };
+        parsed.label = `${t.title}`;
+      } else if (t.parsedDirect) {
+        parsed = JSON.parse(JSON.stringify(t.parsedDirect));
+        parsed.origin = { ox: useOrigin.ox, oy: useOrigin.oy };
+        parsed.label = `${t.title}`;
+      } else {
+        parsed = {
+          type: 'graficki_task',
+          grafickiId: t.id,
+          label: t.title,
+          origin: { ox: useOrigin.ox, oy: useOrigin.oy },
+          warnings: t.scanMissing
+            ? ['Stranica ovog zadatka nedostajala je u skeniranom PDF-u zbirke — provjeri tačne koordinate u štampanoj zbirci.']
+            : [],
+          notes: [
+            `${entry.radMeta.label} · ${entry.slot.pos} · Indeks ${appState.currentStudent ? appState.currentStudent.index : ''}`
+          ]
+        };
+      }
+      if (!parsed.notes) parsed.notes = [];
+      if (t.presetText || t.parsedDirect) {
+        parsed.notes.unshift(`${entry.radMeta.label} · ${entry.slot.pos} · Zadatak ${t.id}`);
+      }
+      launchSolution(parsed, false);
+    } catch (err) {
+      alert(err.message || `Greška pri pokretanju zadatka ${t.id}.`);
+    }
+  }
+
+  if (btnGrafickiBack) {
+    btnGrafickiBack.addEventListener('click', () => {
+      haptic(8);
+      showScreen('mode');
+    });
+  }
+
+  if (btnChangeIndex) {
+    btnChangeIndex.addEventListener('click', () => {
+      haptic(8);
+      showGrafickiIndexEntry();
+    });
+  }
+
+  if (grafickiIndexInput) {
+    grafickiIndexInput.addEventListener('input', () => {
+      if (grafickiIndexError) grafickiIndexError.textContent = '';
+      renderIndexSuggestions(grafickiIndexInput.value);
+    });
+  }
+
+  if (grafickiIndexForm) {
+    grafickiIndexForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!Graficki) return;
+      const raw = (grafickiIndexInput.value || '').trim();
+      if (!raw) {
+        grafickiIndexError.textContent = 'Upiši broj indeksa (npr. II-6/26).';
+        haptic(25);
+        return;
+      }
+      const student = Graficki.findStudent(raw);
+      if (!student) {
+        const norm = Graficki.normalizeIndex(raw);
+        grafickiIndexError.textContent = `Indeks "${norm}" nije pronađen na spisku za 2026./2027. Provjeri oznaku (npr. II-6/26, III-7/26, I-26/26).`;
+        haptic(30);
+        grafickiIndexInput.classList.remove('shake');
+        void grafickiIndexInput.offsetWidth;
+        grafickiIndexInput.classList.add('shake');
+        return;
+      }
+      grafickiIndexError.textContent = '';
+      grafickiIndexInput.value = student.index;
+      haptic(12);
+      selectStudent(student);
+    });
+  }
+
+  document.querySelectorAll('.gorig-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      appState.grafickiOriginMode = btn.dataset.omode;
+      document.querySelectorAll('.gorig-btn').forEach(b => b.classList.toggle('active', b === btn));
+      haptic(8);
+      renderGrafickiRadContent();
+    });
+  });
+
+  // Pre-fill last used index if stored
+  try {
+    const savedIdx = localStorage.getItem('kg_last_index');
+    if (savedIdx && grafickiIndexInput && Graficki && Graficki.findStudent(savedIdx)) {
+      grafickiIndexInput.value = savedIdx;
+    }
+  } catch (_) {}
 
   // ==================== 2. TASK INPUT & PRESETS ====================
   function updateSlotDots() {
@@ -408,6 +721,7 @@
       card.querySelector('.preset-card-body').addEventListener('click', loadPreset);
       card.querySelector('.preset-act-load').addEventListener('click', loadPreset);
       card.querySelector('.preset-act-run').addEventListener('click', () => {
+        appState.returnScreen = 'input';
         if (p.parsed) {
           taskTextarea.value = p.text;
           appState.slotTexts[appState.activeSlot] = p.text;
@@ -519,6 +833,21 @@
 
   // ==================== 3. SOLVE ROUTER ====================
   function runSolver(parsed) {
+    if (parsed.type === 'graficki_task' && Graficki) {
+      const baseTask = Graficki.TASKS[parsed.grafickiId];
+      if (!baseTask) throw new Error(`Grafički zadatak ${parsed.grafickiId} nije pronađen.`);
+      const taskCopy = Object.assign({}, baseTask, {
+        origin: parsed.origin || baseTask.origin
+      });
+      const solverName = taskCopy.spec && taskCopy.spec.solver;
+      if ((solverName === 'ch6' || solverName === 'ch7') && window.KGSolverGrafickiSections) {
+        return window.KGSolverGrafickiSections.solve(taskCopy);
+      }
+      if (window.KGSolverGrafickiBasic) {
+        return window.KGSolverGrafickiBasic.solve(taskCopy);
+      }
+      throw new Error('Solver za grafičke radove nije učitan.');
+    }
     if (parsed.type === 'pdf_task' && window.KGSolverPDF) {
       return window.KGSolverPDF.solve(parsed);
     }
@@ -547,6 +876,7 @@
     if (!appState.parsed || !appState.solution) return;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     appState.solution.steps.forEach(st => {
+      if (st.ignoreInBBox) return;
       const p = st.prim;
       if (!p) return;
       [['x1', 'y1'], ['x2', 'y2'], ['x', 'y'], ['cx', 'cy']].forEach(([a, b]) => {
@@ -557,6 +887,16 @@
           if (p[b] > maxY) maxY = p[b];
         }
       });
+      if (p.type === 'path' && Array.isArray(p.pts)) {
+        p.pts.forEach(pt => {
+          if (isFinite(pt.x) && isFinite(pt.y)) {
+            if (pt.x < minX) minX = pt.x;
+            if (pt.y < minY) minY = pt.y;
+            if (pt.x > maxX) maxX = pt.x;
+            if (pt.y > maxY) maxY = pt.y;
+          }
+        });
+      }
     });
     if (!isFinite(minX)) return;
     // Target center of usable A3 inside ISO border (20..415 x 5..292)
@@ -676,11 +1016,15 @@
     // Provjera: sve što se crta mora stati na A3 (420×297)
     let outside = 0;
     sol.steps.forEach(st => {
+      if (st.ignoreInBBox) return;
       const p = st.prim;
       if (!p) return;
       [['x1', 'y1'], ['x2', 'y2'], ['x', 'y'], ['cx', 'cy']].forEach(([a, b]) => {
         if (p[a] !== undefined && (p[a] < 0 || p[a] > G.A3_W || p[b] < 0 || p[b] > G.A3_H)) outside++;
       });
+      if (p.type === 'path' && Array.isArray(p.pts)) {
+        if (p.pts.some(pt => pt.x < 0 || pt.x > G.A3_W || pt.y < 0 || pt.y > G.A3_H)) outside++;
+      }
     });
 
     const notices = [];
@@ -727,6 +1071,7 @@
         return;
       }
       inputError.textContent = '';
+      appState.returnScreen = 'input';
       launchSolution(parsed, false);
     } catch (err) {
       inputError.textContent = err.message || 'Greška pri rješavanju zadatka.';
@@ -1035,7 +1380,7 @@
     renderer.setOptions({ showTools: val });
   }
 
-  btnBackInput.addEventListener('click', () => showScreen('input'));
+  btnBackInput.addEventListener('click', () => showScreen(appState.returnScreen || 'input'));
   chkGrid.addEventListener('change', () => setGridOption(chkGrid.checked));
   chkBorder.addEventListener('change', () => setBorderOption(chkBorder.checked));
   if (chkTools) chkTools.addEventListener('change', () => setToolsOption(chkTools.checked));
@@ -1162,6 +1507,7 @@
     wizardApi = window.KGWizard.create(wizardHost, {
       onSolve(parsed) {
         try {
+          appState.returnScreen = 'input';
           launchSolution(parsed, false);
         } catch (err) {
           const errBox = wizardHost.querySelector('#wiz-error');

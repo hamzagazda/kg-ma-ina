@@ -284,6 +284,26 @@ window.KGRenderer = (function () {
         if (p.label) {
           renderLabel(p.cx, p.cy - p.ry, p.label, isActive);
         }
+      } else if (p.type === 'path' && Array.isArray(p.pts) && p.pts.length >= 2) {
+        const pts = p.pts;
+        let d = `M ${pts[0].x} ${pts[0].y}`;
+        for (let i = 1; i < pts.length; i++) {
+          d += ` L ${pts[i].x} ${pts[i].y}`;
+        }
+        if (p.closed) d += ' Z';
+        el('path', Object.assign({
+          d, fill: 'none', 'stroke-linejoin': 'round',
+          class: isActive ? 'svg-active-stroke' : ''
+        }, attrs), container);
+        if (isActive) {
+          el('circle', { cx: pts[0].x, cy: pts[0].y, r: 1.0, fill: '#e11d48', stroke: '#ffffff', 'stroke-width': 0.35 }, gActive);
+          const last = pts[pts.length - 1];
+          el('circle', { cx: last.x, cy: last.y, r: 1.0, fill: '#e11d48', stroke: '#ffffff', 'stroke-width': 0.35 }, gActive);
+        }
+        if (p.label) {
+          const mid = pts[Math.floor(pts.length / 2)];
+          renderLabel(mid.x, mid.y, p.label, isActive, { dx: 2.0, dy: -1.8 });
+        }
       }
     }
 
@@ -548,6 +568,7 @@ window.KGRenderer = (function () {
         if (y > maxY) maxY = y;
       }
       for (const s of state.steps) {
+        if (s.ignoreInBBox) continue;
         const p = s.prim;
         if (p.type === 'point') include(p.x, p.y);
         else if (p.type === 'line') { include(p.x1, p.y1); include(p.x2, p.y2); }
@@ -557,6 +578,8 @@ window.KGRenderer = (function () {
           const m = Math.max(p.rx, p.ry);
           include(p.cx - m, p.cy - m);
           include(p.cx + m, p.cy + m);
+        } else if (p.type === 'path' && Array.isArray(p.pts)) {
+          p.pts.forEach(pt => include(pt.x, pt.y));
         }
       }
       if (!isFinite(minX)) return { x: 0, y: 0, w: G.A3_W, h: G.A3_H };
