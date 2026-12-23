@@ -345,35 +345,49 @@ window.KGParser = (function () {
     return p;
   }
 
+  const skeleton = s => cleanText(s).toLowerCase().replace(/inf|-?\d+(?:\.\d+)?/g, '#').replace(/\s+/g, ' ');
+
+  function findPdfPreset(text) {
+    const mine = skeleton(text);
+    const list = (window.KGPresets || []).filter(p => p.parsed && p.parsed.type === 'pdf_task');
+    const exact = list.find(p => skeleton(p.text) === mine);
+    if (exact) return exact;
+    // Malo izmijenjen tekst: najduži zajednički početak, ali samo ako je jednoznačan
+    const common = p => { const t = skeleton(p.text); let i = 0; while (i < t.length && t[i] === mine[i]) i++; return i / t.length; };
+    const ranked = list.map(p => ({ p, c: common(p) })).sort((a, b) => b.c - a.c);
+    return ranked.length && ranked[0].c > 0.75 && ranked[0].c - (ranked[1] ? ranked[1].c : 0) > 0.1 ? ranked[0].p : null;
+  }
+
   function parseCore(rawText) {
     const text = cleanText(rawText);
     const low = text.toLowerCase();
     const triples = extractTriples(text);
     const origin = extractOrigin(text);
     const angles = extractAngles(text);
-    const r = extractScalar(text, ['r']);
+    // "prečnik R=50" je 2r, ne r
+    const diameter = /\bpre[cč]nik\w*\s+(?:osnove\s+)?(?:\w+\s*=\s*)?(\d+(?:\.\d+)?)/i.exec(text);
+    const r = diameter ? parseFloat(diameter[1]) / 2 : extractScalar(text, ['r']);
     const v = extractScalar(text, ['v', 'h']);
 
-    // Check first if text matches one of the specialized RGGF/PDF preset structures (still honoring user-edited numbers!)
-    if (window.KGPresets && window.KGPresets.length) {
-      const norm = s => cleanText(s).toLowerCase().replace(/\s+/g, ' ');
-      const nRaw = norm(text);
-      for (const pr of window.KGPresets) {
-        if (!pr.parsed || pr.parsed.type !== 'pdf_task') continue;
-        const nPre = norm(pr.text);
-        if (nRaw === nPre || (nPre.length > 40 && nRaw.includes(nPre.slice(0, 48)))) {
-          const cloned = JSON.parse(JSON.stringify(pr.parsed));
-          if (origin) cloned.origin = origin;
-          if (triples.E) cloned.planeE = { ex: triples.E.x, ey: triples.E.y, ez: triples.E.z };
-          Object.keys(cloned.points || {}).forEach(k => {
-            if (triples[k]) cloned.points[k] = triples[k];
-          });
-          if (r !== null) cloned.r = r;
-          if (v !== null) cloned.v = v;
-          cloned.rawText = rawText;
-          return cloned;
-        }
-      }
+    // Zadatak iz zbirke prepoznajemo po rečenici bez brojeva, pa korisnik smije mijenjati brojeve.
+    const preset = findPdfPreset(text);
+    if (preset) {
+      const cloned = JSON.parse(JSON.stringify(preset.parsed));
+      cloned.origin = origin;
+      if (triples.E && cloned.planeE) cloned.planeE = { ex: triples.E.x, ey: triples.E.y, ez: triples.E.z };
+      Object.keys(cloned.points || {}).forEach(k => { if (triples[k]) cloned.points[k] = triples[k]; });
+      const override = (key, val) => { if (cloned[key] !== undefined && val !== null) cloned[key] = val; };
+      override('r', r);
+      override('v', v);
+      override('edgeA', extractScalar(text, ['a']));
+      override('latEdge', extractScalar(text, ['b']));
+      override('genLen', extractScalar(text, ['d']));
+      override('d1', extractScalar(text, ['d1']));
+      override('d2', extractScalar(text, ['d2', 'd']));
+      const ang = /ugao\s+od\s+(\d+(?:\.\d+)?)/i.exec(text);
+      override('angleDeg', ang ? parseFloat(ang[1]) : null);
+      cloned.rawText = rawText;
+      return cloned;
     }
 
     const hasRot = /rotira/.test(low);

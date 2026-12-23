@@ -16,21 +16,9 @@ const path = require('path');
 const vm = require('vm');
 
 const root = path.resolve(__dirname, '..');
-const files = [
-  'js/geom.js',
-  'js/solids.js',
-  'js/stepBuilder.js',
-  'js/mongeConstructions.js',
-  'js/presets.js',
-  'js/parser.js',
-  'js/solvers/transformacija.js',
-  'js/solvers/projiciranje.js',
-  'js/solvers/pdfTasks.js',
-  'js/grafickiData.js',
-  'js/solvers/grafickiBasic.js',
-  'js/solvers/grafickiSections.js',
-  'js/wizard.js'
-];
+// Isti spisak i redoslijed skripti kao u aplikaciji
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const files = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]).filter(f => !/js\/ui\/(renderer|tools|app)\.js$/.test(f));
 
 const ctx = {
   window: {},
@@ -45,8 +33,8 @@ for (const f of files) {
 }
 
 // Syntax-check browser-only files too
-new vm.Script(fs.readFileSync(path.join(root, 'js/renderer.js'), 'utf8'), { filename: 'js/renderer.js' });
-new vm.Script(fs.readFileSync(path.join(root, 'js/app.js'), 'utf8'), { filename: 'js/app.js' });
+new vm.Script(fs.readFileSync(path.join(root, 'js/ui/renderer.js'), 'utf8'), { filename: 'js/ui/renderer.js' });
+new vm.Script(fs.readFileSync(path.join(root, 'js/ui/app.js'), 'utf8'), { filename: 'js/ui/app.js' });
 
 const G = ctx.KGGeom;
 const Parser = ctx.KGParser;
@@ -54,25 +42,10 @@ const Wizard = ctx.KGWizard;
 const Presets = ctx.KGPresets;
 
 function runSolver(parsed) {
-  let sol;
-  if (parsed.type === 'graficki_task') {
-    const task = ctx.KGGrafickiData.TASKS[parsed.grafickiId];
-    const copy = Object.assign({}, task, { origin: parsed.origin || task.origin });
-    const sn = copy.spec && copy.spec.solver;
-    sol = (sn === 'ch6' || sn === 'ch7') ? ctx.KGSolverGrafickiSections.solve(copy) : ctx.KGSolverGrafickiBasic.solve(copy);
-  } else if (parsed.type === 'pdf_task') {
-    sol = ctx.KGSolverPDF.solve(parsed);
-  } else if (
-    parsed.type === 'double_transformation' ||
-    parsed.type === 'single_transformation' ||
-    parsed.type === 'rotation_frontala' ||
-    parsed.type === 'rotation_horizontala'
-  ) {
-    sol = ctx.KGSolverTransformacija.solve(parsed);
-  } else {
-    sol = ctx.KGSolverProjiciranje.solve(parsed);
-  }
-  return ctx.KGStepBuilder.trimAxesToContent(sol, 5);
+  const sol = ctx.KGEngine.solve(parsed);
+  const bad = sol.steps.filter(st => st.gaps.length);
+  if (bad.length) throw new Error(`${bad.length} koraka bez porijekla, npr. ${bad[0].index}. „${bad[0].title}“: ${bad[0].gaps[0]}`);
+  return sol;
 }
 
 let passed = 0;
@@ -133,7 +106,11 @@ function checkStepsValid(name, sol) {
   }
 }
 
+// node tests/stress.js 1/4 pokreće svaki četvrti slučaj, da dijelovi mogu ići paralelno
+const [shard, shards] = (process.argv[2] || '1/1').split('/').map(Number);
+let caseNo = 0;
 function testCase(name, fn) {
+  if (caseNo++ % shards !== shard - 1) return;
   try {
     fn();
     passed++;
@@ -701,19 +678,19 @@ testCase('Vizuelni vodiči (šestar/lenjir/prenos mjere) prisutni na Kocki na p(
   }
   const tP = Parser.parse(Presets.find(x => x.id === 'v4-1').text);
   const tSol = runSolver(tP);
-  if (!tSol.steps.some(s => s.guide && s.guide.measure && s.guide.measure.tool === 'compass')) {
+  if (!tSol.steps.some(s => s.guide && s.guide.tool === 'compass' && s.plan.measure)) {
     throw new Error('Transformacija v4-1 nema šestar transfer vodič');
   }
 });
 
 // Explicit step-by-step Monge audit: NO magic jumps on traces, piercing S, ellipses, or 2nd projections!
 const explicitChecks = [
-  ['rggf-k1', ['Pomoćna ravnina', 'Presječnica q', 'dodira T', 'poluprečnik r', 'Nagibni pravac'], 'Konus 1 (prodor S, dodir T, r, mala osa b)'],
-  ['rggf-k2', ['sutražnica', 'drugi trag', 'Pomoćna ravnina', 'Hipotenuza', 'Nagibni pravac'], 'Konus 2 (tragovi E⊥SV, prodor A, r, mala osa b)'],
-  ['rggf-c1', ['oboreni drugi trag', 'Šestarom iz (A)', 'Šestarom vrati', 'priklonicu', 'Sutražnica iz'], 'Kocka 1 ((eF), šestar a, vraćanje, priklonica, sutražnice)'],
-  ['v5-6', ['sutražnica', 'drugi trag', 'Šestarom vrati', 'Sutražnica iz'], 'Zadatak 5.6 (tragovi E⊥SV, vraćanje, sutražnice)'],
-  ['v5-2', ['Pomoćni pravac q', 'drugi trag', 'oboreni pravac (p)', 'Šestarom vrati', 'Sutražnica iz'], 'Zadatak 5.2 (E(p,A) iz q∥p, (p), vraćanje, sutražnice)'],
-  ['v5-11', ['Pomoćna ravnina', 'Presječnica q', 'Nagibni pravac'], 'Zadatak 5.11 (prodor S za valjak, mala osa b)']
+  ['rggf-k1', ['pomoćna ravnina', 'Presječnica', 'dodira T', 'Nacrtaj elipsu', 'paralela sa priklonicom'], 'Konus 1 (prodor S, dodir T, r, mala osa b)'],
+  ['rggf-k2', ['Horizontala m', 'Povuci trag eF', 'pomoćna ravnina', 'prava dužina |SA|', 'paralela sa priklonicom'], 'Konus 2 (tragovi E⊥SV, prodor A, r, mala osa b)'],
+  ['rggf-c1', ['oboreni trag (eF)', 'Šestarom iz (A)', 'vrati (B)', 'priklonicu', 'Sutražnica iz'], 'Kocka 1 ((eF), šestar a, vraćanje, priklonica, sutražnice)'],
+  ['v5-6', ['Povuci trag eF', 'vrati (B)', 'Sutražnica iz'], 'Zadatak 5.6 (tragovi E⊥SV, vraćanje, sutražnice)'],
+  ['v5-2', ["q' ∥ p'", 'Povuci trag eF', '→ (p)', 'vrati (C)', 'Sutražnica iz'], 'Zadatak 5.2 (E(p,A) iz q∥p, (p), vraćanje, sutražnice)'],
+  ['v5-11', ['pomoćna ravnina', 'Presječnica', 'paralela sa priklonicom'], 'Zadatak 5.11 (prodor S za valjak, mala osa b)']
 ];
 for (const [id, mustContain, desc] of explicitChecks) {
   testCase(`Korak-po-korak audit: ${desc}`, () => {

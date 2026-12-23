@@ -360,10 +360,19 @@
           <input type="checkbox" id="chk-border" checked />
           <span>A3 okvir</span>
         </label>
-        <label class="toggle-chip" title="Prikaži mali šestar, lenjir, trokut i strelice prenosa dužina na papiru">
+        <label class="toggle-chip" title="Prikaži šestar, lenjir i trokut na papiru">
           <input type="checkbox" id="chk-tools" checked />
-          <span>Šestar / Lenjir</span>
+          <span>Pribor</span>
         </label>
+        <label class="toggle-chip" title="Animiraj šestar, lenjir i trokut za svaki korak">
+          <input type="checkbox" id="chk-anim" checked />
+          <span>Animacija</span>
+        </label>
+        <select id="sel-speed" class="speed-select" aria-label="Brzina animacije">
+          <option value="0.5">0,5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+        </select>
         <label class="toggle-chip" title="Priguši prethodne linije da istakneš trenutni potez">
           <input type="checkbox" id="chk-dim-prev" />
           <span>Istakni novu</span>
@@ -444,7 +453,15 @@
           </div>
 
           <h3 id="step-title" class="step-title">Spremno za crtanje</h3>
-          <div id="step-tool-pills" class="step-tool-pills hidden"></div>
+          <div class="step-tools-row">
+            <div id="step-tool-pills" class="step-tool-pills hidden"></div>
+            <button type="button" id="btn-replay" class="btn-replay" title="Ponovi animaciju ovog koraka (R)">↻ Ponovi</button>
+          </div>
+
+          <div class="src-box">
+            <div class="src-head">Odakle je uzeto</div>
+            <ul id="step-sources" class="src-list" aria-live="polite"></ul>
+          </div>
 
           <!-- Collapsible details on mobile (always visible on desktop) -->
           <div id="step-details-body" class="step-details-body">
@@ -569,6 +586,18 @@
               <input type="checkbox" id="mchk-tools" checked />
             </label>
             <label class="sheet-toggle-row">
+              <span>Animacija pribora</span>
+              <input type="checkbox" id="mchk-anim" checked />
+            </label>
+            <label class="sheet-toggle-row">
+              <span>Brzina animacije</span>
+              <select id="msel-speed" class="speed-select">
+                <option value="0.5">0,5×</option>
+                <option value="1" selected>1×</option>
+                <option value="2">2×</option>
+              </select>
+            </label>
+            <label class="sheet-toggle-row">
               <span>Istakni samo novi potez (priguši stare)</span>
               <input type="checkbox" id="mchk-dim-prev" />
             </label>
@@ -601,20 +630,34 @@
   </section>
 
   <!-- Scripts (pure static ES5/ES6, works offline & on GitHub Pages without build tools) -->
-  <script src="js/geom.js"></script>
-  <script src="js/solids.js"></script>
-  <script src="js/stepBuilder.js"></script>
-  <script src="js/mongeConstructions.js"></script>
-  <script src="js/presets.js"></script>
-  <script src="js/parser.js"></script>
-  <script src="js/solvers/transformacija.js"></script>
+  <script src="js/core/geom.js"></script>
+  <script src="js/core/solids.js"></script>
+  <script src="js/core/stepBuilder.js"></script>
+  <script src="js/constructions/space.js"></script>
+  <script src="js/constructions/points.js"></script>
+  <script src="js/constructions/planes.js"></script>
+  <script src="js/constructions/obaranje.js"></script>
+  <script src="js/constructions/polygons.js"></script>
+  <script src="js/constructions/revolution.js"></script>
+  <script src="js/constructions/solid.js"></script>
+  <script src="js/constructions/newViews.js"></script>
+  <script src="js/constructions/curved.js"></script>
+  <script src="js/data/presets.js"></script>
+  <script src="js/data/parser.js"></script>
   <script src="js/solvers/projiciranje.js"></script>
+  <script src="js/solvers/transformacija.js"></script>
   <script src="js/solvers/pdfTasks.js"></script>
-  <script src="js/grafickiData.js"></script>
-  <script src="js/solvers/grafickiBasic.js"></script>
-  <script src="js/solvers/grafickiSections.js"></script>
-  <script src="js/renderer.js"></script>
-  <script src="js/wizard.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/data/grafickiData.js"></script>
+  <script src="js/solvers/osnovne.js"></script>
+  <script src="js/solvers/tackaPravac.js"></script>
+  <script src="js/solvers/dodatni.js"></script>
+  <script src="js/solvers/presjeci.js"></script>
+  <script src="js/solvers/prodori.js"></script>
+  <script src="js/core/sources.js"></script>
+  <script src="js/core/engine.js"></script>
+  <script src="js/ui/tools.js"></script>
+  <script src="js/ui/renderer.js"></script>
+  <script src="js/ui/wizard.js"></script>
+  <script src="js/ui/app.js"></script>
 </body>
 </html>

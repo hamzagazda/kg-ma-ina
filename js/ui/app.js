@@ -117,6 +117,12 @@
   const stepToolPills = document.getElementById('step-tool-pills');
   const stepDesc = document.getElementById('step-desc');
   const stepMetrics = document.getElementById('step-metrics');
+  const stepSources = document.getElementById('step-sources');
+  const btnReplay = document.getElementById('btn-replay');
+  const chkAnim = document.getElementById('chk-anim');
+  const mchkAnim = document.getElementById('mchk-anim');
+  const selSpeed = document.getElementById('sel-speed');
+  const mselSpeed = document.getElementById('msel-speed');
 
   const btnFirst = document.getElementById('btn-first');
   const btnPrev = document.getElementById('btn-prev');
@@ -180,6 +186,7 @@
     phases: [],
     currentStep: 0,
     playTimer: null,
+    playing: false,
     activeSheet: null, // 'steps' | 'tools' | null
     detailsExpanded: false,
     canvasExpanded: false,
@@ -257,7 +264,7 @@
       const delta = zone === 'right' ? 1 : -1;
       const nextStep = G.clamp(appState.currentStep + delta, 0, appState.solution.steps.length);
       if (nextStep !== appState.currentStep) {
-        goToStep(nextStep);
+        goToStep(nextStep, delta > 0);
         haptic(10);
       } else {
         haptic(25);
@@ -267,6 +274,9 @@
     onCenterDoubleTap(mode) {
       haptic(8);
       flashCenterFeedback(mode);
+    },
+    onStepDrawn() {
+      if (appState.playing) queueNext(700 / animSpeed());
     }
   });
 
@@ -485,36 +495,12 @@
     appState.returnScreen = 'graficki';
 
     try {
-      let parsed;
-      if (t.presetText) {
-        parsed = Parser.parse(t.presetText);
-        if (parsed.errors && parsed.errors.length) {
-          throw new Error(parsed.errors.join('; '));
-        }
-        parsed.origin = { ox: useOrigin.ox, oy: useOrigin.oy };
-        parsed.label = `${t.title}`;
-      } else if (t.parsedDirect) {
-        parsed = JSON.parse(JSON.stringify(t.parsedDirect));
-        parsed.origin = { ox: useOrigin.ox, oy: useOrigin.oy };
-        parsed.label = `${t.title}`;
-      } else {
-        parsed = {
-          type: 'graficki_task',
-          grafickiId: t.id,
-          label: t.title,
-          origin: { ox: useOrigin.ox, oy: useOrigin.oy },
-          warnings: t.scanMissing
-            ? ['Stranica ovog zadatka nedostajala je u skeniranom PDF-u zbirke — provjeri tačne koordinate u štampanoj zbirci.']
-            : [],
-          notes: [
-            `${entry.radMeta.label} · ${entry.slot.pos} · Indeks ${appState.currentStudent ? appState.currentStudent.index : ''}`
-          ]
-        };
+      const parsed = window.KGEngine.fromTask(t, useOrigin);
+      if (t.scanMissing) {
+        parsed.warnings = ['Stranica ovog zadatka nedostajala je u skeniranom PDF-u zbirke — provjeri tačne koordinate u štampanoj zbirci.'];
       }
       if (!parsed.notes) parsed.notes = [];
-      if (t.presetText || t.parsedDirect) {
-        parsed.notes.unshift(`${entry.radMeta.label} · ${entry.slot.pos} · Zadatak ${t.id}`);
-      }
+      parsed.notes.unshift(`${entry.radMeta.label} · ${entry.slot.pos} · Zadatak ${t.id}`);
       launchSolution(parsed, false);
     } catch (err) {
       alert(err.message || `Greška pri pokretanju zadatka ${t.id}.`);
@@ -831,60 +817,7 @@
     });
   }
 
-  // ==================== 3. SOLVE ROUTER ====================
-  function runSolver(parsed) {
-    let sol;
-    if (parsed.type === 'graficki_task' && Graficki) {
-      const baseTask = Graficki.TASKS[parsed.grafickiId];
-      if (!baseTask) throw new Error(`Grafički zadatak ${parsed.grafickiId} nije pronađen.`);
-      const taskCopy = Object.assign({}, baseTask, {
-        origin: parsed.origin || baseTask.origin
-      });
-      const solverName = taskCopy.spec && taskCopy.spec.solver;
-      if ((solverName === 'ch6' || solverName === 'ch7') && window.KGSolverGrafickiSections) {
-        sol = window.KGSolverGrafickiSections.solve(taskCopy);
-      } else if (window.KGSolverGrafickiBasic) {
-        sol = window.KGSolverGrafickiBasic.solve(taskCopy);
-      } else {
-        throw new Error('Solver za grafičke radove nije učitan.');
-      }
-      return window.KGStepBuilder && window.KGStepBuilder.trimAxesToContent
-        ? window.KGStepBuilder.trimAxesToContent(sol, 5)
-        : sol;
-    }
-    if (parsed.type === 'pdf_task' && window.KGSolverPDF) {
-      sol = window.KGSolverPDF.solve(parsed);
-      return window.KGStepBuilder && window.KGStepBuilder.trimAxesToContent
-        ? window.KGStepBuilder.trimAxesToContent(sol, 5)
-        : sol;
-    }
-    if (
-      parsed.type === 'double_transformation' ||
-      parsed.type === 'single_transformation' ||
-      parsed.type === 'rotation_frontala' ||
-      parsed.type === 'rotation_horizontala'
-    ) {
-      sol = window.KGSolverTransformacija.solve(parsed);
-      return window.KGStepBuilder && window.KGStepBuilder.trimAxesToContent
-        ? window.KGStepBuilder.trimAxesToContent(sol, 5)
-        : sol;
-    }
-    if (
-      parsed.type === 'solid_in_plane' ||
-      parsed.type === 'cube_edge_line' ||
-      parsed.type === 'solid_edge_line' ||
-      parsed.type === 'pyramid_axis_sv' ||
-      parsed.type === 'tetrahedron_edge_line' ||
-      parsed.type === 'cone_cylinder_plane'
-    ) {
-      sol = window.KGSolverProjiciranje.solve(parsed);
-      return window.KGStepBuilder && window.KGStepBuilder.trimAxesToContent
-        ? window.KGStepBuilder.trimAxesToContent(sol, 5)
-        : sol;
-    }
-    throw new Error('Nisam prepoznao tip zadatka. Provjeri podatke ili koristi "Brzi unos".');
-  }
-
+  // ==================== 3. SOLVE ====================
   function autoCenterOrigin() {
     if (!appState.parsed || !appState.solution) return;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -1021,7 +954,7 @@
   }
 
   function launchSolution(parsed, preserveStep) {
-    const sol = runSolver(parsed);
+    const sol = window.KGEngine.solve(parsed);
     appState.parsed = parsed;
     appState.solution = sol;
     appState.phases = computePhases(sol.steps);
@@ -1110,13 +1043,33 @@
     });
   }
 
-  function goToStep(n) {
+  // "Za X uzeto: Y (korak N)". Broj koraka je dugme koje na papiru istakne taj raniji potez.
+  function renderSources(s) {
+    const link = t => escHtml(t).replace(/(kora[kc]a? )(\d+)/g, '$1<button type="button" class="src-ref" data-ref="$2">$2</button>');
+    stepSources.innerHTML = s.sources.map(q => `<li><span class="src-for">za ${escHtml(q.za)}</span><span class="src-from">${link(q.od)}</span></li>`).join('')
+      + s.gaps.map(t => `<li class="src-gap">⚠ Porijeklo nije nađeno: ${escHtml(t)}</li>`).join('');
+  }
+
+  // Pribor za ovaj potez, iz istih podataka iz kojih se računa animacija
+  function toolsOf(s) {
+    const p = s.prim, pl = s.plan, out = [];
+    if (p.type === 'arc' || p.type === 'circle') out.push(['tpill-compass', `Šestar · r = ${G.fmt(p.r)} mm`]);
+    else if (pl.measure) out.push(['tpill-measure', `Šestar · prenesi ${G.fmt(G.dist2(pl.measure.a, pl.measure.b))} mm`]);
+    if (pl.ref) out.push(['tpill-ref', pl.ref.rel === 'perp' ? 'Trokut · 90°' : pl.ref.rel === 'par' ? 'Trokut · paralela' : `Uglomjer · ${G.fmt(Math.abs(pl.ref.deg))}°`]);
+    if (p.type === 'line') out.push(['tpill-ruler', 'Lenjir']);
+    if (p.type === 'ellipse' || p.type === 'path') out.push(['tpill-ruler', 'Krivuljar']);
+    if (p.type === 'point' && !out.length) out.push(['tpill-ruler', s.guide && s.guide.measure ? 'Lenjir' : 'Olovka']);
+    return out;
+  }
+
+  function goToStep(n, animate) {
     if (!appState.solution) return;
     const total = appState.solution.steps.length;
     const clamped = G.clamp(n, 0, total);
     appState.currentStep = clamped;
 
-    renderer.setStep(clamped);
+    renderer.setStep(clamped, animate);
+    if (btnReplay) btnReplay.disabled = clamped === 0;
     stepSlider.value = clamped;
 
     // Update slider fill progress CSS variable
@@ -1129,9 +1082,10 @@
     if (clamped === 0) {
       stepPhase.textContent = 'PRIPREMA A3';
       stepTitle.textContent = 'Prazan A3 papir (420 × 297 mm)';
-      stepDesc.textContent = 'Tapni "Dalje" ili 2× tapni desnu ivicu papira za prvi potez.';
+      stepDesc.textContent = 'Klikni "Dalje" ili 2× tapni desnu ivicu papira za prvi potez.';
       stepMetrics.innerHTML = '';
-      if (stepToolPills) { stepToolPills.innerHTML = ''; stepToolPills.classList.add('hidden'); }
+      stepSources.innerHTML = '';
+      stepToolPills.classList.add('hidden');
     } else {
       const s = appState.solution.steps[clamped - 1];
       stepPhase.textContent = s.phase;
@@ -1143,28 +1097,9 @@
           <span class="metric-val">${escHtml(m.val)}</span>
         </div>
       `).join('');
-
-      if (stepToolPills) {
-        const pills = [];
-        const g = s.guide || {};
-        if (s.prim && (s.prim.type === 'arc' || s.prim.type === 'circle')) {
-          pills.push(`<span class="tpill tpill-compass">Šestar · r = ${G.fmt(s.prim.r)} mm</span>`);
-        }
-        if (g.measure) {
-          pills.push(`<span class="tpill tpill-measure">${escHtml(g.measure.label || 'Prenesi mjeru')}</span>`);
-        }
-        if (g.parallel) {
-          pills.push(`<span class="tpill tpill-ref">${escHtml(g.parallel.label || '∥ Referenca')}</span>`);
-        }
-        if (g.perp) {
-          pills.push(`<span class="tpill tpill-ref">Trokut 90° · ${escHtml(g.perp.label || '⊥')}</span>`);
-        }
-        if (!pills.length && g.tool === 'ruler') {
-          pills.push(`<span class="tpill tpill-ruler">Lenjir</span>`);
-        }
-        stepToolPills.innerHTML = pills.join('');
-        stepToolPills.classList.toggle('hidden', !pills.length);
-      }
+      renderSources(s);
+      stepToolPills.innerHTML = toolsOf(s).map(([cls, t]) => `<span class="tpill ${cls}">${escHtml(t)}</span>`).join('');
+      stepToolPills.classList.remove('hidden');
     }
 
     // Button disabled states
@@ -1229,42 +1164,40 @@
     }
   }
 
-  function stopPlay() {
-    if (appState.playTimer) {
-      clearInterval(appState.playTimer);
-      appState.playTimer = null;
-      iconPlay.classList.remove('hidden');
-      iconPause.classList.add('hidden');
-      playLabel.textContent = 'Play';
-      btnPlay.classList.remove('playing');
-    }
+  const animSpeed = () => Number(selSpeed.value) || 1;
+  function setPlaying(on) {
+    appState.playing = on;
+    clearTimeout(appState.playTimer);
+    iconPlay.classList.toggle('hidden', on);
+    iconPause.classList.toggle('hidden', !on);
+    playLabel.textContent = on ? 'Pauza' : 'Play';
+    btnPlay.classList.toggle('playing', on);
   }
-
+  function stopPlay() {
+    if (appState.playing) setPlaying(false);
+  }
+  function queueNext(ms) {
+    clearTimeout(appState.playTimer);
+    appState.playTimer = setTimeout(playNext, ms);
+  }
+  // Naredni korak kreće tek kad je animacija prethodnog završena (onStepDrawn)
+  function playNext() {
+    if (!appState.playing || !appState.solution) return;
+    if (appState.currentStep >= appState.solution.steps.length) { stopPlay(); return; }
+    goToStep(appState.currentStep + 1, true);
+    if (!chkAnim.checked) queueNext(1300 / animSpeed());
+  }
   function togglePlay() {
     if (!appState.solution) return;
-    if (appState.playTimer) {
-      stopPlay();
-      return;
-    }
-    if (appState.currentStep >= appState.solution.steps.length) {
-      goToStep(0);
-    }
-    iconPlay.classList.add('hidden');
-    iconPause.classList.remove('hidden');
-    playLabel.textContent = 'Pauza';
-    btnPlay.classList.add('playing');
-    appState.playTimer = setInterval(() => {
-      if (!appState.solution || appState.currentStep >= appState.solution.steps.length) {
-        stopPlay();
-        return;
-      }
-      goToStep(appState.currentStep + 1);
-    }, 850);
+    if (appState.playing) { stopPlay(); return; }
+    if (appState.currentStep >= appState.solution.steps.length) goToStep(0);
+    setPlaying(true);
+    playNext();
   }
 
   btnFirst.addEventListener('click', () => { stopPlay(); goToStep(0); haptic(8); });
   btnPrev.addEventListener('click', () => { stopPlay(); goToStep(appState.currentStep - 1); haptic(8); });
-  btnNext.addEventListener('click', () => { stopPlay(); goToStep(appState.currentStep + 1); haptic(8); });
+  btnNext.addEventListener('click', () => { stopPlay(); goToStep(appState.currentStep + 1, true); haptic(8); });
   btnLast.addEventListener('click', () => { stopPlay(); goToStep(appState.solution ? appState.solution.steps.length : 0); haptic(10); });
   btnSkipBack5.addEventListener('click', () => { stopPlay(); goToStep(appState.currentStep - 5); haptic(10); });
   btnSkipFwd5.addEventListener('click', () => { stopPlay(); goToStep(appState.currentStep + 5); haptic(10); });
@@ -1352,7 +1285,7 @@
     if (e.key === 'ArrowRight' || e.key === ' ') {
       e.preventDefault();
       stopPlay();
-      goToStep(appState.currentStep + 1);
+      goToStep(appState.currentStep + 1, true);
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
       stopPlay();
@@ -1368,6 +1301,9 @@
     } else if (e.key === 'p' || e.key === 'P') {
       e.preventDefault();
       togglePlay();
+    } else if (e.key === 'r' || e.key === 'R') {
+      stopPlay();
+      renderer.replay();
     }
   });
 
@@ -1393,7 +1329,26 @@
     renderer.setOptions({ showTools: val });
   }
 
-  btnBackInput.addEventListener('click', () => showScreen(appState.returnScreen || 'input'));
+  function setAnimation(on, speed) {
+    chkAnim.checked = mchkAnim.checked = on;
+    selSpeed.value = mselSpeed.value = String(speed);
+    renderer.setOptions({ animate: on, speed: Number(speed) });
+  }
+  // Ko je u sistemu isključio pokrete, dobija mirne slike pribora
+  setAnimation(!window.matchMedia('(prefers-reduced-motion: reduce)').matches, 1);
+  [chkAnim, mchkAnim].forEach(c => c.addEventListener('change', () => setAnimation(c.checked, selSpeed.value)));
+  [selSpeed, mselSpeed].forEach(c => c.addEventListener('change', () => setAnimation(chkAnim.checked, c.value)));
+  btnReplay.addEventListener('click', () => { stopPlay(); renderer.replay(); });
+
+  stepSources.addEventListener('click', e => {
+    const b = e.target.closest('.src-ref');
+    if (!b) return;
+    const on = !b.classList.contains('active');
+    stepSources.querySelectorAll('.src-ref').forEach(x => x.classList.toggle('active', on && x.dataset.ref === b.dataset.ref));
+    renderer.highlight(on ? Number(b.dataset.ref) : null);
+  });
+
+  btnBackInput.addEventListener('click', () => { stopPlay(); showScreen(appState.returnScreen || 'input'); });
   chkGrid.addEventListener('change', () => setGridOption(chkGrid.checked));
   chkBorder.addEventListener('change', () => setBorderOption(chkBorder.checked));
   if (chkTools) chkTools.addEventListener('change', () => setToolsOption(chkTools.checked));

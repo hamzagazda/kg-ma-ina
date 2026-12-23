@@ -523,9 +523,9 @@ window.KGGrafickiData = (function () {
     },
     '6.8': {
       id: '6.8', rad: 6, title: 'Zadatak 6.8 — Presjek 5-str. prizme u profilnici + mreža',
-      desc: 'Pravilna peterostrana uspravna prizma sa osnovom u profilnici (d=50, h=60, k=20, α=45° — Slika 6.8 red 1) presječena ravninom T ⊥ H + mreža.',
+      desc: 'Pravilna peterostrana uspravna prizma sa osnovom u profilnici (Slika 6.8, red 1: d=50, h=60, k=20, α=45°) presječena ravninom T ⊥ H + mreža.',
       origin: { ox: 155, oy: 165 },
-      spec: { solver: 'ch6', kind: 'profile_prism_plane', nSides: 5, r: 25, h: 60, k: 20, alphaDeg: 45, wantTrueShape: true, wantNet: true }
+      spec: { solver: 'ch6', kind: 'profile_prism_plane', r: 25, h: 60, k: 20, alpha: 45, at: {x:20,y:15,z:17} }
     },
     '6.9': {
       id: '6.9', rad: 6, title: 'Zadatak 6.9 — Presjek kosog kružnog stošca ravninom E(27,50,-20)',
@@ -553,15 +553,15 @@ window.KGGrafickiData = (function () {
     },
     '6.13': {
       id: '6.13', rad: 6, title: 'Zadatak 6.13 — Tlocrt i lijevi bokocrt presječenog stošca (Ø70, v=80)',
-      desc: 'Iz nacrta rotacionog stošca (Ø70, v=80, Slika 6.13) presječenog drugim projicirajućim ravninama (elipsa, hiperbola, parabola, kružnica) nacrtati tlocrt i lijevi bokocrt.',
+      desc: 'Iz nacrta stošca (Slika 6.13: Ø70, v=80; kosi rez sa visine 50 na 20; izrez visok 15, od 22 lijevo do 15 desno od ose, lijevi zid paralelan izvodnici) nacrtati tlocrt i lijevi bokocrt.',
       origin: { ox: 210, oy: 145 },
-      spec: { solver: 'ch6', kind: 'cone_3view_cut', r: 35, v: 80, variant: 13 }
+      spec: { solver: 'ch6', kind: 'cone_cut_ellipse_slot', r: 35, v: 80, zLijevo: 50, zDesno: 20, izrezVisina: 15, izrezLijevo: 22, izrezDesno: 15, S: {x:45,y:45,z:0} }
     },
     '6.14': {
       id: '6.14', rad: 6, title: 'Zadatak 6.14 — Tlocrt i lijevi bokocrt presječenog stošca (Ø70, v=80)',
-      desc: 'Iz nacrta rotacionog stošca (Ø70, v=80, Slika 6.14) presječenog drugim projicirajućim ravninama nacrtati tlocrt i lijevi bokocrt.',
+      desc: 'Iz nacrta stošca (Slika 6.14: Ø70, v=80; zid 10 od lijevog ruba, paralelan izvodnici do visine 40, pa do vrha; kosi rez pod 45° sa 20 od lijevog ruba; vertikalni rez 15 desno od ose) nacrtati tlocrt i lijevi bokocrt.',
       origin: { ox: 210, oy: 145 },
-      spec: { solver: 'ch6', kind: 'cone_3view_cut', r: 35, v: 80, variant: 14 }
+      spec: { solver: 'ch6', kind: 'cone_cut_apex', r: 35, v: 80, rub1: 10, rub2: 10, visina: 40, desno: 15, alpha: 45, S: {x:45,y:45,z:0} }
     },
     '6.15': {
       id: '6.15', rad: 6, title: 'Zadatak 6.15 — Presjek kose 4-str. piramide ravninom E(59,51,40)',
@@ -583,15 +583,15 @@ window.KGGrafickiData = (function () {
     },
     '6.18': {
       id: '6.18', rad: 6, title: 'Zadatak 6.18 — Presjek 6-str. piramide ravninom T ⊥ F + mreža',
-      desc: 'Pravilna šesterostrana uspravna piramida (Slika 6.18 red 1: r=34, h=78, a=40, α=45°) presječena ravninom T ⊥ F + prava veličina i mreža.',
+      desc: 'Pravilna šesterostrana uspravna piramida (Slika 6.18, red 1: r=34, h=78, a=40, α=45°) presječena ravninom T ⊥ F + prava veličina i mreža.',
       origin: { ox: 165, oy: 160 },
-      spec: { solver: 'ch6', kind: 'reg_pyramid_plane', nSides: 6, S: {x:40,y:40,z:0}, r: 34, v: 78, planeE: {ex:80,ey:Infinity,ez:80}, planeName: 'T', wantTrueShape: true, wantNet: true, wantSide: true }
+      spec: { solver: 'ch6', kind: 'reg_pyramid_plane', nSides: 6, S: {x:40,y:40,z:0}, startDeg: 150, stepDeg: -60, r: 34, v: 78, a: 40, alpha: 45, planePerp: 'F', planeName: 'T', wantTrueShape: true, wantNet: true, wantSide: true }
     },
     '6.19': {
       id: '6.19', rad: 6, title: 'Zadatak 6.19 — Presjek 6-str. piramide ravninom T ⊥ H + mreža',
-      desc: 'Pravilna šesterostrana uspravna piramida (Slika 6.19 red 1: r=34, h=86, a=42, b=45, α=55°) presječena ravninom T ⊥ H + mreža.',
+      desc: 'Pravilna šesterostrana uspravna piramida (Slika 6.19, red 1: r=34, h=86, a=42, n=45, α=55°) presječena ravninom T ⊥ H + mreža.',
       origin: { ox: 165, oy: 172 },
-      spec: { solver: 'ch6', kind: 'reg_pyramid_plane', nSides: 6, S: {x:42,y:42,z:0}, r: 34, v: 86, planeE: {ex:87,ey:124,ez:Infinity}, planeName: 'T', wantNet: true, wantSide: true }
+      spec: { solver: 'ch6', kind: 'reg_pyramid_plane', nSides: 6, S: {x:45,y:45,z:0}, startDeg: -60, stepDeg: 60, r: 34, v: 86, a: 42, n: 45, alpha: 55, planePerp: 'H', planeName: 'T', wantNet: true, wantSide: true }
     },
     '6.20': {
       id: '6.20', rad: 6, title: 'Zadatak 6.20 — Presjek uspravne 4-str. piramide ravninom E(∞,40,23)',
@@ -619,9 +619,9 @@ window.KGGrafickiData = (function () {
     },
     '6.24': {
       id: '6.24', rad: 6, title: 'Zadatak 6.24 — Tlocrt i lijevi bokocrt presječenog valjka (Ø60, v=90)',
-      desc: 'Iz nacrta rotacionog valjka (Ø60, v=90, Slika 6.24) presječenog kosom ravninom i cilindričnom plohom nacrtati tlocrt i lijevi bokocrt.',
+      desc: 'Iz nacrta valjka (Slika 6.24: Ø60, v=90; kosi rez od 90 do 50; vertikalni rez i valjkasta ploha poluprečnika 20 sa osom na desnoj izvodnici na visini 30) nacrtati tlocrt i lijevi bokocrt.',
       origin: { ox: 210, oy: 135 },
-      spec: { solver: 'ch6', kind: 'cyl_3view_cut', r: 30, v: 90 }
+      spec: { solver: 'ch6', kind: 'cyl_cut', r: 30, v: 90, pad: 40, osa: 30, R: 20, S: {x:45,y:45,z:0} }
     },
 
     // ==================== VII GRAFIČKI RAD (7.1–7.12) ====================
@@ -631,8 +631,8 @@ window.KGGrafickiData = (function () {
       origin: { ox: 145, oy: 150 },
       spec: {
         solver: 'ch7', kind: 'poly_poly',
-        solidA: { type: 'prism', basePlane: 'H', base: [{x:41,y:46,z:0},{x:75,y:60,z:0},{x:93,y:43,z:0},{x:58,y:30,z:0}], shift: {x:0,y:0,z:60}, names: ['A','B','C','D'] },
-        solidB: { type: 'prism', basePlane: 'F', base: [{x:8,y:0,z:29},{x:35,y:0,z:50},{x:56,y:0,z:6}], shift: {x:55,y:74,z:0}, names: ['E','F','G'] }
+        solidA: { type: 'prism', basePlane: 'H', base: [{x:41,y:46,z:0},{x:75,y:60,z:0},{x:93,y:43,z:0},{x:58,y:30,z:0}], v: 60, names: ['A','B','C','D'] },
+        solidB: { type: 'prism', basePlane: 'F', base: [{x:8,y:0,z:29},{x:35,y:0,z:50},{x:56,y:0,z:6}], edge: { from: 'E', name: 'E1', P: {x:63,y:74,z:29}, end: true }, names: ['E','F','G'] }
       }
     },
     '7.2': {
@@ -641,8 +641,8 @@ window.KGGrafickiData = (function () {
       origin: { ox: 150, oy: 145 },
       spec: {
         solver: 'ch7', kind: 'poly_poly',
-        solidA: { type: 'pyramid', basePlane: 'H', base: [{x:13,y:61,z:0},{x:66,y:82,z:0},{x:88,y:30,z:0},{x:34,y:9,z:0}], apex: {x:50.25,y:45.5,z:80}, names: ['E','F','G','H'], apexName: 'V' },
-        solidB: { type: 'prism', basePlane: 'F', base: [{x:25,y:0,z:38},{x:45,y:0,z:6},{x:78,y:0,z:26},{x:57,y:0,z:58}], shift: {x:0,y:90,z:0}, names: ['A','B','C','D'] }
+        solidA: { type: 'pyramid', basePlane: 'H', base: [{x:13,y:61,z:0},{x:66,y:82,z:0},{x:88,y:30,z:0},{x:34,y:9,z:0}], upright: true, v: 80, names: ['E','F','G','H'], apexName: 'V' },
+        solidB: { type: 'prism', basePlane: 'F', base: [{x:25,y:0,z:38},{x:45,y:0,z:6},{x:78,y:0,z:26},{x:57,y:0,z:58}], v: 90, names: ['A','B','C','D'] }
       }
     },
     '7.3': {
@@ -651,8 +651,8 @@ window.KGGrafickiData = (function () {
       origin: { ox: 150, oy: 145 },
       spec: {
         solver: 'ch7', kind: 'poly_poly',
-        solidA: { type: 'pyramid', basePlane: 'H', base: [{x:20,y:58,z:0},{x:70,y:76,z:0},{x:90,y:28,z:0},{x:40,y:12,z:0}], apex: {x:55,y:44,z:78}, names: ['E','F','G','H'], apexName: 'V' },
-        solidB: { type: 'prism', basePlane: 'F', base: [{x:22,y:0,z:32},{x:52,y:0,z:12},{x:72,y:0,z:48}], shift: {x:0,y:86,z:0}, names: ['A','B','C'] }
+        solidA: { type: 'pyramid', basePlane: 'H', base: [{x:20,y:58,z:0},{x:70,y:76,z:0},{x:90,y:28,z:0},{x:40,y:12,z:0}], upright: true, v: 78, names: ['E','F','G','H'], apexName: 'V' },
+        solidB: { type: 'prism', basePlane: 'F', base: [{x:22,y:0,z:32},{x:52,y:0,z:12},{x:72,y:0,z:48}], v: 86, names: ['A','B','C'] }
       }
     },
     '7.4': {
@@ -661,8 +661,8 @@ window.KGGrafickiData = (function () {
       origin: { ox: 145, oy: 150 },
       spec: {
         solver: 'ch7', kind: 'poly_poly',
-        solidA: { type: 'prism', basePlane: 'H', base: [{x:36,y:42,z:0},{x:70,y:58,z:0},{x:88,y:38,z:0},{x:54,y:24,z:0}], shift: {x:0,y:0,z:65}, names: ['A','B','C','D'] },
-        solidB: { type: 'prism', basePlane: 'F', base: [{x:12,y:0,z:24},{x:42,y:0,z:52},{x:62,y:0,z:12}], shift: {x:48,y:76,z:0}, names: ['E','F','G'] }
+        solidA: { type: 'prism', basePlane: 'H', base: [{x:36,y:42,z:0},{x:70,y:58,z:0},{x:88,y:38,z:0},{x:54,y:24,z:0}], v: 65, names: ['A','B','C','D'] },
+        solidB: { type: 'prism', basePlane: 'F', base: [{x:12,y:0,z:24},{x:42,y:0,z:52},{x:62,y:0,z:12}], edge: { from: 'E', name: 'E1', P: {x:60,y:76,z:24}, end: true }, names: ['E','F','G'] }
       }
     },
     '7.5': {
@@ -681,8 +681,8 @@ window.KGGrafickiData = (function () {
       origin: { ox: 140, oy: 150 },
       spec: {
         solver: 'ch7', kind: 'poly_poly',
-        solidA: { type: 'prism', basePlane: 'H', base: [{x:117,y:60,z:0},{x:106,y:40,z:0},{x:75,y:58,z:0}], shift: {x:-72,y:-52.5,z:60}, names: ['A','B','C'] },
-        solidB: { type: 'prism', basePlane: 'H', base: [{x:7,y:36,z:0},{x:35,y:38,z:0},{x:46,y:61,z:0},{x:10,y:60,z:0}], shift: {x:66.7,y:-26.7,z:60}, names: ['E','F','G','H'] }
+        solidA: { type: 'prism', basePlane: 'H', base: [{x:117,y:60,z:0},{x:106,y:40,z:0},{x:75,y:58,z:0}], reach: 60, edge: { from: 'C', name: 'L', P: {x:27,y:23,z:40} }, names: ['A','B','C'] },
+        solidB: { type: 'prism', basePlane: 'H', base: [{x:7,y:36,z:0},{x:35,y:38,z:0},{x:46,y:61,z:0},{x:10,y:60,z:0}], reach: 60, edge: { from: 'E', name: 'K', P: {x:27,y:28,z:18} }, names: ['E','F','G','H'] }
       }
     },
     '7.7': {
@@ -691,8 +691,8 @@ window.KGGrafickiData = (function () {
       origin: { ox: 140, oy: 150 },
       spec: {
         solver: 'ch7', kind: 'poly_poly',
-        solidA: { type: 'prism', basePlane: 'F', base: [{x:128,y:0,z:22},{x:103,y:0,z:45},{x:73,y:0,z:13}], shift: {x:-65,y:64,z:25}, names: ['A','B','C'] },
-        solidB: { type: 'prism', basePlane: 'H', base: [{x:0,y:32,z:0},{x:16,y:8,z:0},{x:43,y:3,z:0},{x:28,y:26,z:0}], shift: {x:75,y:36,z:59}, names: ['D','E','F','G'] }
+        solidA: { type: 'prism', basePlane: 'F', base: [{x:128,y:0,z:22},{x:103,y:0,z:45},{x:73,y:0,z:13}], edge: { from: 'C', name: 'C1', P: {x:8,y:64,z:38}, end: true }, names: ['A','B','C'] },
+        solidB: { type: 'prism', basePlane: 'H', base: [{x:0,y:32,z:0},{x:16,y:8,z:0},{x:43,y:3,z:0},{x:28,y:26,z:0}], edge: { from: 'F', name: 'F1', P: {x:118,y:39,z:59}, end: true }, names: ['D','E','F','G'] }
       }
     },
     '7.8': {
@@ -731,8 +731,8 @@ window.KGGrafickiData = (function () {
       origin: { ox: 145, oy: 155 },
       spec: {
         solver: 'ch7', kind: 'poly_poly',
-        solidA: { type: 'prism', basePlane: 'H', base: [{x:65,y:65,z:0},{x:100,y:55,z:0},{x:90,y:70,z:0}], shift: {x:-60,y:-30,z:65}, names: ['A','B','C'] },
-        solidB: { type: 'prism', basePlane: 'H', base: [{x:10,y:80,z:0},{x:25,y:55,z:0},{x:50,y:65,z:0}], shift: {x:60,y:-50,z:65}, names: ['G','H','I'] }
+        solidA: { type: 'prism', basePlane: 'H', base: [{x:65,y:65,z:0},{x:100,y:55,z:0},{x:90,y:70,z:0}], edge: { from: 'C', name: 'F', P: {x:30,y:40,z:65}, end: true }, names: ['A','B','C'] },
+        solidB: { type: 'prism', basePlane: 'H', base: [{x:10,y:80,z:0},{x:25,y:55,z:0},{x:50,y:65,z:0}], edge: { from: 'G', name: 'J', P: {x:70,y:30,z:65}, end: true }, names: ['G','H','I'] }
       }
     },
     '7.12': {
@@ -742,14 +742,14 @@ window.KGGrafickiData = (function () {
       spec: {
         solver: 'ch7', kind: 'poly_poly',
         solidA: { type: 'pyramid', basePlane: 'H', base: [{x:85,y:60,z:0},{x:50,y:55,z:0},{x:100,y:20,z:0}], apex: {x:30,y:10,z:50}, names: ['A','B','C'], apexName: 'V' },
-        solidB: { type: 'prism', basePlane: 'H', base: [{x:20,y:70,z:0},{x:40,y:60,z:0},{x:10,y:50,z:0}], shift: {x:50,y:-50,z:55}, names: ['D','E','F'] }
+        solidB: { type: 'prism', basePlane: 'H', base: [{x:20,y:70,z:0},{x:40,y:60,z:0},{x:10,y:50,z:0}], edge: { from: 'E', name: 'H', P: {x:90,y:10,z:55}, end: true }, names: ['D','E','F'] }
       }
     }
   };
 
   // Exact relative bounding boxes [dxMin, dxMax, dySvgMin, dySvgMax] (mm from O(x0,y0)) for all 87 tasks
   // Verified across all 93 unique A3 sheets (all 109 students): 0 overlaps, 0 ISO border clips, 0 zaglavlje (55.25 mm) hits!
-  const TASK_BOUNDS = {"1.17":[-54,54,-64,36],"1.21":[-44,64,-44,44],"1.22":[-44,44,-36,36],"1.23":[-34,34,-64,5],"1.30":[-52,52,-52,52],"1.33":[-56,56,-28,28],"1.34":[-56,57,-62,62],"1.35":[-28,76,-76,72],"3.1":[-94,94,-94,94],"3.2":[-94,94,-94,94],"3.3":[-94,94,-94,94],"3.4":[-45,50,-50,45],"3.5":[-55,45,-65,55],"3.6":[-55,60,-65,55],"3.7":[-103,103,-103,103],"3.8":[-94,94,-94,94],"3.9":[-57,42,-42,44],"3.10":[-69,12,-48,53],"3.11":[-34,59,-49,69],"3.12":[-47,131,-58,67],"3.32":[-10,100,-75,80],"3.33":[-10,145,-75,75],"3.34":[-10,95,-85,80],"3.35":[-10,145,-75,70],"3.36":[-10,100,-110,65],"3.40":[-80,98,-108,46],"3.41":[-80,100,-108,46],"3.42":[-80,98,-110,46],"3.43":[-80,98,-111,46],"3.44":[-80,98,-108,46],"3.45":[-44,98,-108,25],"3.46":[-80,98,-108,46],"4.1":[-103,65,-105,76],"4.2":[-24,138,-114,68],"4.3":[-23,188,-113,70],"4.4":[-106,63,-105,71],"4.5":[-10,139,-144,75],"4.6":[-55,131,-182,76],"4.7":[-10,146,-140,51],"5.1":[-100,27,-74,83],"5.2":[-73,87,-84,66],"5.3":[-61,77,-117,88],"5.4":[-66,29,-92,80],"5.5":[-71,76,-82,80],"5.6":[-51,60,-65,111],"5.7":[-108,28,-68,87],"5.8":[-25,110,-86,68],"5.9":[-77,110,-60,139],"5.10":[-68,27,-88,59],"5.11":[-43,101,-89,85],"5.12":[-28,134,-120,110],"6.1":[-28,100,-70,80],"6.2":[-31,98,-41,77],"6.3":[-26,90,-83,134],"6.4":[-28,106,-71,86],"6.5":[-29,71,-56,80],"6.6":[-46,62,-51,112],"6.7":[-43,64,-71,128],"6.8":[-71,86,-80,142],"6.9":[-28,65,-56,82],"6.10":[-29,91,-56,80],"6.11":[-29,84,-56,86],"6.12":[-30,68,-72,135],"6.13":[-85,85,-85,85],"6.14":[-85,85,-85,85],"6.15":[-77,93,-96,76],"6.16":[-62,152,-92,82],"6.17":[-25,42,-35,128],"6.18":[-69,101,-105,169],"6.19":[-77,114,-91,149],"6.20":[-81,70,-42,54],"6.21":[-69,42,-42,107],"6.22":[-31,97,-48,74],"6.23":[-31,73,-56,119],"6.24":[-80,80,-95,80],"7.1":[-10,116,-65,79],"7.2":[-10,93,-85,95],"7.3":[-10,95,-83,91],"7.4":[-10,115,-70,81],"7.5":[-10,115,-63,58],"7.6":[-10,122,-65,66],"7.7":[-10,133,-75,73],"7.8":[-10,136,-75,120],"7.9":[-36,122,-75,88],"7.10":[-10,117,-96,84],"7.11":[-10,115,-70,85],"7.12":[-10,105,-60,75]};
+  const TASK_BOUNDS = {"1.17":[-54,54,-64,36],"1.21":[-44,44,-44,44],"1.22":[-44,44,-36,36],"1.23":[-34,34,-64,5],"1.30":[-52,52,-52,52],"1.33":[-60,59,-28,28],"1.34":[-57,57,-45,45],"1.35":[-28,100,-74,74],"3.1":[-94,94,-94,94],"3.2":[-94,94,-94,94],"3.3":[-94,94,-94,94],"3.4":[-45,50,-50,45],"3.5":[-55,45,-65,55],"3.6":[-55,60,-65,55],"3.7":[-103,103,-103,103],"3.8":[-94,94,-94,94],"3.9":[-57,42,-42,44],"3.10":[-69,12,-48,53],"3.11":[-34,59,-49,69],"3.12":[-47,131,-58,67],"3.32":[-10,100,-75,80],"3.33":[-10,145,-75,75],"3.34":[-10,95,-85,80],"3.35":[-10,145,-75,70],"3.36":[-10,100,-110,65],"3.40":[-80,110,-108,47],"3.41":[-80,103,-108,46],"3.42":[-80,98,-111,47],"3.43":[-80,98,-113,46],"3.44":[-80,98,-108,46],"3.45":[-47,98,-108,28],"3.46":[-80,98,-108,46],"4.1":[-106,65,-115,55],"4.2":[-28,138,-118,69],"4.3":[-23,188,-113,70],"4.4":[-110,67,-120,76],"4.5":[-10,139,-144,79],"4.6":[-55,131,-182,80],"4.7":[-10,146,-140,55],"5.1":[-100,27,-74,83],"5.2":[-71,88,-85,66],"5.3":[-61,77,-117,88],"5.4":[-66,29,-92,80],"5.5":[-71,76,-82,80],"5.6":[-58,60,-65,86],"5.7":[-108,28,-68,87],"5.8":[-25,109,-87,67],"5.9":[-76,109,-62,138],"5.10":[-68,27,-87,67],"5.11":[-40,101,-86,85],"5.12":[-28,134,-120,110],"6.1":[-28,100,-70,80],"6.2":[-31,98,-47,77],"6.3":[-26,92,-83,101],"6.4":[-28,106,-71,86],"6.5":[-29,71,-56,80],"6.6":[-46,62,-51,104],"6.7":[-60,64,-71,104],"6.8":[-70,108,-76,156],"6.9":[-28,66,-56,82],"6.10":[-29,91,-59,80],"6.11":[-74,84,-56,129],"6.12":[-59,63,-72,98],"6.13":[-85,85,-89,91],"6.14":[-82,85,-89,91],"6.15":[-73,93,-92,76],"6.16":[-30,146,-89,82],"6.17":[-53,42,-35,81],"6.18":[-123,85,-89,148],"6.19":[-119,92,-95,151],"6.20":[-75,70,-42,51],"6.21":[-119,34,-168,61],"6.22":[-31,97,-48,74],"6.23":[-40,70,-56,108],"6.24":[-83,80,-99,86],"7.1":[-10,116,-65,79],"7.2":[-10,93,-85,95],"7.3":[-10,95,-83,91],"7.4":[-10,115,-70,81],"7.5":[-10,115,-63,58],"7.6":[-10,122,-68,66],"7.7":[-10,133,-75,73],"7.8":[-10,194,-75,120],"7.9":[-38,126,-75,88],"7.10":[-10,120,-101,88],"7.11":[-10,115,-70,85],"7.12":[-10,105,-60,75]};
 
   // A3 ISO frame [20..415] x [5..292] with 2 mm breathing margin; UNTZ zaglavlje 180 x 55.25 mm at [235..415] x [236.75..292]
   const A3_FRAME = { minX: 22, maxX: 413, minY: 7, maxY: 290 };

@@ -2261,6 +2261,52 @@ input, textarea {
   color: var(--text-soft);
 }
 
+/* Porijeklo mjere: "za X uzeto Y (korak N)" */
+.step-tools-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.btn-replay {
+  flex-shrink: 0;
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--panel-2);
+  color: var(--text-soft);
+  font: 600 12px var(--font-sans);
+  cursor: pointer;
+}
+.btn-replay:disabled { opacity: 0.4; cursor: default; }
+.src-box {
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  background: rgba(245, 158, 11, 0.07);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.src-head { font: 700 11px var(--font-sans); color: #fbbf24; margin-bottom: 4px; }
+.src-list { list-style: none; display: flex; flex-direction: column; gap: 5px; max-height: 168px; overflow-y: auto; }
+.src-list li { font-size: 13px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+.src-for { color: #fde68a; font-weight: 700; margin-right: 6px; }
+.src-for::after { content: " ←"; font-weight: 400; }
+.src-ref {
+  min-width: 26px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+  font: 700 12px var(--font-mono);
+  cursor: pointer;
+}
+.src-ref.active { background: #f59e0b; color: #1c1917; }
+.src-gap { color: #fca5a5 !important; }
+.speed-select {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font: 600 12px var(--font-mono);
+}
+
 /* Mobile collapsible description + metrics: compact metrics always visible, description & full coords expand cleanly */
 .step-details-body {
   display: flex;
@@ -2869,7 +2915,11 @@ input, textarea {
   /* Studio Desktop Topbar */
   .studio-topbar {
     min-height: 54px;
-    padding: 0 16px;
+    padding: 6px 16px;
+  }
+  .topbar-left {
+    flex: 1 0 240px;
+    max-width: 420px;
   }
   .topbar-mobile-actions {
     display: none;
@@ -2879,6 +2929,7 @@ input, textarea {
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
+    justify-content: flex-end;
   }
   .toggle-chip {
     display: inline-flex;
@@ -3024,6 +3075,7 @@ input, textarea {
   .tap-feedback-center,
   .sheet-backdrop,
   .bottom-sheet,
+  #layer-refs,
   .layer-tools {
     display: none !important;
   }

@@ -40,6 +40,16 @@ window.KGSolids = (function () {
     return { x: c.x / vs.length, y: c.y / vs.length, z: c.z / vs.length };
   }
 
+  // Središte osnove onako kako se konstruiše: presjek dvije dijagonale (paran n) ili dvije
+  // ose simetrije (neparan n). Kod zaokruženih koordinata težište nije tačno na tom mjestu.
+  function center(vs) {
+    const n = vs.length, c = centroid(vs);
+    if (n === 3 || vs.some(v => Math.abs(v.z - vs[0].z) > 1e-6)) return c;
+    const line = i => (n % 2 === 0 ? [vs[i], vs[i + n / 2]] : [vs[i], centroid([vs[(i + (n - 1) / 2) % n], vs[(i + (n + 1) / 2) % n]])]);
+    const X = G.intersectLines2(...line(0), ...line(1));
+    return X ? { x: X.x, y: X.y, z: c.z } : c;
+  }
+
   // Osnova od n tačaka sa imenima names; za četverougao dozvoljeno D = A + C - B
   function polygon(pts, names, notes) {
     const out = [];
@@ -134,7 +144,7 @@ window.KGSolids = (function () {
     const baseNames = [...L].slice(0, n);
     const base = polygon(pts, baseNames, notes);
     warnRegular(base, baseNames, notes, 'Osnova piramide');
-    const cen = centroid(base);
+    const cen = center(base);
     const apexName = has3(pts.V) || (pts.V && !pts[L[n]]) ? 'V' : L[n];
     const raw = pts[apexName] || pts.V || pts[L[n]];
     let apex;
@@ -146,11 +156,11 @@ window.KGSolids = (function () {
       if (ok(raw.z)) z = raw.z;
       else if (ok(vH)) { z = base[0].z + vH; sub.push('z'); }
       else throw new Error(`Vrh ${apexName} nema z koordinatu, a visina v nije zadana.`);
-      if (sub.length) notes.push({ level: 'info', text: `Vrh ${apexName}: koordinata ${sub.join(', ')} uzeta iz težišta osnove / visine v → ${apexName}${pstr({ x, y, z })}.` });
+      if (sub.length) notes.push({ level: 'info', text: `Vrh ${apexName}: koordinata ${sub.join(', ')} uzeta iz središta osnove / visine v → ${apexName}${pstr({ x, y, z })}.` });
       apex = { x, y, z };
     } else if (ok(vH)) {
       apex = G.add3(cen, G.scale3(baseNormal(base[0], base[1], base[2]), vH));
-      notes.push({ level: 'info', text: `Uspravna piramida: vrh ${L[n]} iznad težišta osnove, v = ${f1(vH)} mm → ${L[n]}${pstr(apex)}.` });
+      notes.push({ level: 'info', text: `Uspravna piramida: vrh ${L[n]} iznad središta osnove, v = ${f1(vH)} mm → ${L[n]}${pstr(apex)}.` });
     } else {
       throw new Error(`Nedostaje vrh piramide: zadaj ${L[n]}(x, y, z) (ili V) ili visinu v.`);
     }
@@ -271,5 +281,5 @@ window.KGSolids = (function () {
     return res;
   }
 
-  return { build };
+  return { build, center };
 })();

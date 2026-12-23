@@ -14,13 +14,7 @@ window.KGStepBuilder = (function () {
   function create(monge) {
     const steps = [];
 
-    function paperCoordsStr(p) {
-      const bl = monge.toPaperBL(p);
-      return `X=${G.fmt(bl.x)} mm, Y=${G.fmt(bl.y)} mm`;
-    }
-
     function addPoint(phase, title, desc, pt, label, style = 'point', guide = null) {
-      const bl = monge.toPaperBL(pt);
       steps.push({
         index: steps.length + 1,
         kind: 'point',
@@ -29,20 +23,11 @@ window.KGStepBuilder = (function () {
         title,
         desc,
         guide: guide || null,
-        prim: { type: 'point', x: pt.x, y: pt.y, label: label || '', style },
-        metrics: [
-          { label: 'Od lijevog ruba A3', val: `${G.fmt(bl.x)} mm` },
-          { label: 'Od donjeg ruba A3', val: `${G.fmt(bl.y)} mm` }
-        ]
+        prim: { type: 'point', x: pt.x, y: pt.y, label: label || '', style }
       });
     }
 
     function addLine(phase, title, desc, a, b, style = 'construction', label = '', guide = null) {
-      const length = G.dist2(a, b);
-      const dx = b.x - a.x;
-      const dy = -(b.y - a.y);
-      let ang = G.rad2deg(Math.atan2(dy, dx));
-      if (ang < -180) ang += 360;
       steps.push({
         index: steps.length + 1,
         kind: 'line',
@@ -51,13 +36,7 @@ window.KGStepBuilder = (function () {
         title,
         desc,
         guide: guide || null,
-        prim: { type: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y, style, label },
-        metrics: [
-          { label: 'Dužina na papiru', val: `${G.fmt(length)} mm` },
-          { label: 'Ugao linije', val: `${G.fmt(ang)}°` },
-          { label: 'Početak (A3)', val: paperCoordsStr(a) },
-          { label: 'Kraj (A3)', val: paperCoordsStr(b) }
-        ]
+        prim: { type: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y, style, label }
       });
     }
 
@@ -84,13 +63,7 @@ window.KGStepBuilder = (function () {
           x1: startPt.x, y1: startPt.y,
           x2: endPt.x, y2: endPt.y,
           largeArc, sweep, style, label
-        },
-        metrics: [
-          { label: 'Otvor šestara (r)', val: `${G.fmt(radius)} mm` },
-          { label: 'Ugao luka', val: `${G.fmt(Math.abs(G.rad2deg(diff)))}°` },
-          { label: 'Igla šestara (A3)', val: paperCoordsStr(center) },
-          { label: 'Ciljna tačka (A3)', val: paperCoordsStr(endPt) }
-        ]
+        }
       });
     }
 
@@ -103,12 +76,7 @@ window.KGStepBuilder = (function () {
         title,
         desc,
         guide: Object.assign({ tool: 'compass' }, guide || {}),
-        prim: { type: 'circle', cx: center.x, cy: center.y, r: radius, style, label },
-        metrics: [
-          { label: 'Poluprečnik (r)', val: `${G.fmt(radius)} mm` },
-          { label: 'Prečnik (d)', val: `${G.fmt(radius * 2)} mm` },
-          { label: 'Centar (A3)', val: paperCoordsStr(center) }
-        ]
+        prim: { type: 'circle', cx: center.x, cy: center.y, r: radius, style, label }
       });
     }
 
@@ -121,22 +89,13 @@ window.KGStepBuilder = (function () {
         title,
         desc,
         guide: guide || null,
-        prim: { type: 'ellipse', cx: center.x, cy: center.y, rx, ry, rotDeg, style, label },
-        metrics: [
-          { label: 'Velika poluosa (a)', val: `${G.fmt(Math.max(rx, ry))} mm` },
-          { label: 'Mala poluosa (b)', val: `${G.fmt(Math.min(rx, ry))} mm` },
-          { label: 'Centar (A3)', val: paperCoordsStr(center) },
-          { label: 'Nagib ose', val: `${G.fmt(-rotDeg)}°` }
-        ]
+        prim: { type: 'ellipse', cx: center.x, cy: center.y, rx, ry, rotDeg, style, label }
       });
     }
 
     function addPath(phase, title, desc, pts, style = 'visible', label = '', guide = null, closed = false) {
       const clean = (pts || []).filter(p => p && isFinite(p.x) && isFinite(p.y));
       if (clean.length < 2) return;
-      let totalLen = 0;
-      for (let i = 1; i < clean.length; i++) totalLen += G.dist2(clean[i - 1], clean[i]);
-      if (closed && clean.length > 2) totalLen += G.dist2(clean[clean.length - 1], clean[0]);
       steps.push({
         index: steps.length + 1,
         kind: 'path',
@@ -145,13 +104,7 @@ window.KGStepBuilder = (function () {
         title,
         desc,
         guide: guide || null,
-        prim: { type: 'path', pts: clean.map(p => ({ x: p.x, y: p.y })), closed: Boolean(closed), style, label },
-        metrics: [
-          { label: 'Dužina krivulje', val: `${G.fmt(totalLen)} mm` },
-          { label: 'Tačaka na krivulji', val: `${clean.length}` },
-          { label: 'Početak (A3)', val: paperCoordsStr(clean[0]) },
-          { label: 'Kraj (A3)', val: paperCoordsStr(clean[clean.length - 1]) }
-        ]
+        prim: { type: 'path', pts: clean.map(p => ({ x: p.x, y: p.y })), closed: Boolean(closed), style, label }
       });
     }
 
@@ -170,17 +123,13 @@ window.KGStepBuilder = (function () {
         kindLabel: 'ISHODIŠTE',
         phase: ph,
         title: `Odmjeri ox = ${G.fmt(monge.ox)} mm od lijevog ruba A3`,
-        desc: `Prisloni lenjir uz donji dio lijevog ruba A3 hamer papira (X = 0 mm) i odmjeri tačno ${G.fmt(monge.ox)} mm udesno — tu prolazi vertikalna osa ishodišta O.`,
+        desc: `Pri vrhu lista stavi nulu lenjira na lijevi rub A3 hamer papira (X = 0 mm) i odmjeri tačno ${G.fmt(monge.ox)} mm udesno — tu prolazi vertikalna osa ishodišta O.`,
         ignoreInBBox: true,
         guide: {
           tool: 'ruler',
           measure: { a: xEdgeStart, b: xEdgeEnd, label: `ODMJERI ox=${G.fmt(monge.ox)} mm`, tool: 'ruler' }
         },
-        prim: { type: 'line', x1: xEdgeStart.x, y1: xEdgeStart.y, x2: xEdgeEnd.x, y2: xEdgeEnd.y, style: 'construction', label: `ox=${G.fmt(monge.ox)}` },
-        metrics: [
-          { label: 'Od lijevog ruba A3 (ox)', val: `${G.fmt(monge.ox)} mm` },
-          { label: 'Format papira', val: 'A3 (420 × 297 mm)' }
-        ]
+        prim: { type: 'line', x1: xEdgeStart.x, y1: xEdgeStart.y, x2: xEdgeEnd.x, y2: xEdgeEnd.y, style: 'construction', label: `ox=${G.fmt(monge.ox)}` }
       });
 
       steps.push({
@@ -195,11 +144,7 @@ window.KGStepBuilder = (function () {
           tool: 'ruler',
           measure: { a: yEdgeStart, b: yEdgeEnd, label: `ODMJERI oy=${G.fmt(monge.oy)} mm`, tool: 'ruler' }
         },
-        prim: { type: 'line', x1: yEdgeStart.x, y1: yEdgeStart.y, x2: yEdgeEnd.x, y2: yEdgeEnd.y, style: 'construction', label: `oy=${G.fmt(monge.oy)}` },
-        metrics: [
-          { label: 'Od donjeg ruba A3 (oy)', val: `${G.fmt(monge.oy)} mm` },
-          { label: 'Format papira', val: 'A3 (420 × 297 mm)' }
-        ]
+        prim: { type: 'line', x1: yEdgeStart.x, y1: yEdgeStart.y, x2: yEdgeEnd.x, y2: yEdgeEnd.y, style: 'construction', label: `oy=${G.fmt(monge.oy)}` }
       });
     }
 
@@ -221,7 +166,7 @@ window.KGStepBuilder = (function () {
         { x: x2, y: monge.y0 },
         'axis',
         "x (H''/F')",
-        { tool: 'setsquare', perp: { at: { x: 12, y: monge.y0 }, a: { x: 12, y: G.A3_H }, b: { x: 12, y: 12 }, label: '⊥ rub A3' } }
+        { tool: 'setsquare', paper: 'oy' }
       );
       steps[steps.length - 1].isMongeAxis = 'x';
       addLine(
@@ -232,10 +177,7 @@ window.KGStepBuilder = (function () {
         { x: monge.x0, y: y2 },
         'axis',
         "P''",
-        {
-          tool: 'setsquare',
-          perp: { at: { x: monge.x0, y: monge.y0 }, a: { x: x1, y: monge.y0 }, b: { x: x2, y: monge.y0 }, label: '⊥ x-osa' }
-        }
+        { tool: 'setsquare', paper: 'ox' }
       );
       steps[steps.length - 1].isMongeAxis = 'y';
       addPoint(
@@ -258,7 +200,8 @@ window.KGStepBuilder = (function () {
         `Na presjeku mjera ox = ${G.fmt(monge.ox)} mm od lijevog ruba i oy = ${G.fmt(monge.oy)} mm od donjeg ruba označi tačku ${label}.`,
         { x: monge.x0, y: monge.y0 },
         label,
-        'origin'
+        'origin',
+        { tool: 'ruler', paper: 'both' }
       );
     }
 
@@ -273,14 +216,13 @@ window.KGStepBuilder = (function () {
       const negY = firstOctantOnly ? 10 : spanY;
       const negZ = firstOctantOnly ? 10 : spanZ;
 
-      addLine(ph, `Povuci osu x (horizontalno kroz oy = ${G.fmt(monge.oy)} mm)`, `Kroz visinu oy = ${G.fmt(monge.oy)} mm povuci horizontalnu osu x (+x desno${firstOctantOnly ? '' : ', −x lijevo'}).`, { x: O.x - negX, y: O.y }, { x: O.x + spanX, y: O.y }, 'axis', 'x', { tool: 'ruler' });
-      addLine(ph, `Povuci osu z (okomito na x u ox = ${G.fmt(monge.ox)} mm)`, `Trokutom pod 90° na osu x kroz ox = ${G.fmt(monge.ox)} mm povuci vertikalnu osu z (+z gore${firstOctantOnly ? '' : ', −z dole'}).`, { x: O.x, y: O.y + negZ }, { x: O.x, y: O.y - spanZ }, 'axis', 'z', {
-        tool: 'setsquare', perp: { at: O, a: { x: O.x - negX, y: O.y }, b: { x: O.x + spanX, y: O.y }, label: '⊥ x' }
-      });
+      addLine(ph, `Povuci osu x`, `Horizontalno, na visini oy = ${G.fmt(monge.oy)} mm od donjeg ruba (+x desno).`, { x: O.x - negX, y: O.y }, { x: O.x + spanX, y: O.y }, 'axis', 'x', { tool: 'setsquare', paper: 'oy' });
+      addLine(ph, `Povuci osu z`, `Vertikalno, na ox = ${G.fmt(monge.ox)} mm od lijevog ruba (+z gore).`, { x: O.x, y: O.y + negZ }, { x: O.x, y: O.y - spanZ }, 'axis', 'z', { tool: 'setsquare', paper: 'ox' });
+      addPoint(ph, `Označi ishodište O(${G.fmt(monge.ox)}, ${G.fmt(monge.oy)})`, `Presjek osa x i z.`, O, 'O', 'origin');
       const yPosEnd = { x: O.x + uY.x * spanY, y: O.y + uY.y * spanY };
       const yNegEnd = { x: O.x - uY.x * negY, y: O.y - uY.y * negY };
-      addLine(ph, `Povuci kosu osu y pod uglom −xy = ${angleDeg}°${yScale !== 1 ? ` (skraćenje ${yScale})` : ' (bez skraćenja)'}`, `Postavi trokut/uglomjer na ${angleDeg}° ispod −x ose kroz O i povuci osu y (+y dole-lijevo${firstOctantOnly ? '' : ', −y gore-desno'}).`, yNegEnd, yPosEnd, 'axis', 'y', { tool: 'ruler' });
-      addPoint(ph, `Označi ishodište O(${G.fmt(monge.ox)}, ${G.fmt(monge.oy)})`, `Presjek osa x, y, z je ishodište O kose projekcije.`, O, 'O', 'origin');
+      addLine(ph, `Kroz O povuci osu y pod ${angleDeg}° prema osi x`, `Zadani ugao −xy = ${angleDeg}°: +y ide dole lijevo.${yScale !== 1 ? ` Dužine po y se skraćuju: ${yScale} · y.` : ''}`, yNegEnd, yPosEnd, 'axis', 'y',
+        { tool: 'setsquare', from: O, angle: { deg: angleDeg, name: `zadano: −xy = ${angleDeg}°`, a: O, b: { x: O.x + spanX, y: O.y } } });
 
       return {
         O,
@@ -294,44 +236,59 @@ window.KGStepBuilder = (function () {
       };
     }
 
-    // Plot a 3D point in 1st & 2nd projection (strictly 1 line/point per step, with visual ruler/perp guides!)
-    function addMongePoint(phase, name, pt3, showOrdinals = true) {
-      const pX = monge.X(pt3.x);
-      const pH = monge.H(pt3);
-      const pF = monge.F(pt3);
-      const xAxisA = { x: monge.x0 - 60, y: monge.y0 };
-      const xAxisB = { x: monge.x0 + 60, y: monge.y0 };
+    // Odmjeri x od O po osi x. Ako je to mjesto već označeno, ne crta se drugi put.
+    function addXTick(phase, name, x) {
+      const at = monge.X(x);
+      const done = steps.some(st => st.prim.type === 'point' && G.dist2(st.prim, at) < 2e-3);
+      if (done) return at;
+      addPoint(
+        phase,
+        `Odmjeri x(${name}) = ${G.fmt(x)} mm od O`,
+        `Prisloni lenjir uz osu x sa nulom u O i odmjeri ${G.fmt(Math.abs(x))} mm ${x >= 0 ? 'udesno' : 'ulijevo'}. Na toj vertikali leže ${name}' i ${name}''.`,
+        at, '', 'tick',
+        { tool: 'ruler', measure: { given: `x(${name})`, destA: monge.X(0), destB: at } }
+      );
+      steps[steps.length - 1].name = `x(${name})`;
+      return at;
+    }
 
-      if (showOrdinals && Math.abs(pt3.y) > 0.2) {
-        addLine(
-          phase,
-          `Povuci ordinatu za ${name}' (y = ${G.fmt(pt3.y)} mm)`,
-          `Na x = ${G.fmt(pt3.x)} mm od O postavi trokut pod 90° na x-osu i odmjeri lenjirom ${G.fmt(Math.abs(pt3.y))} mm ${pt3.y >= 0 ? 'prema dole' : 'prema gore'} za ${name}'.`,
-          pX, pH, 'construction', '',
-          { tool: 'setsquare', perp: { at: pX, a: xAxisA, b: xAxisB, label: '⊥ x' } }
-        );
-      }
-      addPoint(
-        phase,
-        `Označi tačku ${name}'`,
-        `Prva projekcija tačke ${name}: x = ${G.fmt(pt3.x)} mm od O, y = ${G.fmt(pt3.y)} mm od x-ose.`,
-        pH, `${name}'`, 'point'
-      );
-      if (showOrdinals && Math.abs(pt3.z) > 0.2) {
-        addLine(
-          phase,
-          `Povuci ordinatu za ${name}'' (z = ${G.fmt(pt3.z)} mm)`,
-          `Na istoj vertikali x = ${G.fmt(pt3.x)} mm odmjeri lenjirom ${G.fmt(Math.abs(pt3.z))} mm ${pt3.z >= 0 ? 'prema gore' : 'prema dole'} za ${name}''.`,
-          pX, pF, 'construction', '',
-          { tool: 'setsquare', perp: { at: pX, a: xAxisA, b: xAxisB, label: '⊥ x' } }
-        );
-      }
-      addPoint(
-        phase,
-        `Označi tačku ${name}''`,
-        `Druga projekcija tačke ${name}: x = ${G.fmt(pt3.x)} mm od O, z = ${G.fmt(pt3.z)} mm od x-ose.`,
-        pF, `${name}''`, 'point'
-      );
+    const labelsAt = label => steps.filter(st => st.prim.type === 'point' && st.prim.label === label);
+    const isMarked = (pt, label) => labelsAt(label).some(st => G.dist2(st.prim, pt) < 2e-3);
+    const nameAt = pt => {
+      const st = steps.find(q => q.prim.type === 'point' && q.prim.label && G.dist2(q.prim, pt) < 2e-3);
+      return st ? st.prim.label : '';
+    };
+    // Oznaka koja još nije potrošena: So, So₂, So₃ … (ista oznaka na dva mjesta je protivrječnost)
+    function freeName(base, mark = '') {
+      const sub = i => String(i).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]);
+      const taken = n => labelsAt(n + mark).length || (mark && (labelsAt(`${n}'`).length || labelsAt(`${n}''`).length));
+      let name = base;
+      for (let i = 2; taken(name); i++) name = base + sub(i);
+      return name;
+    }
+
+    // Zadana tačka: x od O, pa y prema dole i z prema gore od ose x.
+    // only = 'H' ili 'F' crta samo tu projekciju (druga se nalazi konstrukcijom).
+    function addMongePoint(phase, name, pt3, only) {
+      const pX = addXTick(phase, name, pt3.x);
+      const xAxis = { a: { x: monge.x0 - 60, y: monge.y0 }, b: { x: monge.x0 + 60, y: monge.y0 }, label: '⊥ x' };
+      const project = (axis, mark, target, dir) => {
+        const v = pt3[axis];
+        if (Math.abs(v) > 0.2) {
+          addLine(
+            phase,
+            `Povuci ordinatu za ${name}${mark} (${axis} = ${G.fmt(v)} mm)`,
+            `Od mjesta x(${name}) na osi x, trokutom pod 90°, odmjeri lenjirom ${G.fmt(Math.abs(v))} mm ${dir} → ${name}${mark}.`,
+            pX, target, 'construction', '',
+            { tool: 'setsquare', perp: Object.assign({ at: pX }, xAxis), measure: { given: `${axis}(${name})`, destA: pX, destB: target } }
+          );
+        }
+        addPoint(phase, `Označi tačku ${name}${mark}`,
+          Math.abs(v) > 0.2 ? `Kraj ordinate ${axis}(${name}) = ${G.fmt(v)} mm.` : `${axis}(${name}) = 0, pa ${name}${mark} leži na samoj osi x.`,
+          target, `${name}${mark}`, 'point');
+      };
+      if (only !== 'F') project('y', "'", monge.H(pt3), pt3.y >= 0 ? 'prema dole' : 'prema gore');
+      if (only !== 'H') project('z', "''", monge.F(pt3), pt3.z >= 0 ? 'prema gore' : 'prema dole');
     }
 
     return {
@@ -346,7 +303,11 @@ window.KGStepBuilder = (function () {
       addMongeAxes,
       addPlanarOrigin,
       addObliqueAxes,
-      addMongePoint
+      addMongePoint,
+      addXTick,
+      freeName,
+      isMarked,
+      nameAt
     };
   }
 
@@ -423,23 +384,49 @@ window.KGStepBuilder = (function () {
       if (st.isMongeAxis === 'x' && st.prim && st.prim.type === 'line') {
         st.prim.x1 = x1;
         st.prim.x2 = x2;
-        if (st.metrics && st.metrics[0]) {
-          st.metrics[0].val = `${G.fmt(Math.abs(x2 - x1))} mm`;
-        }
       } else if (st.isMongeAxis === 'y' && st.prim && st.prim.type === 'line') {
         st.prim.y1 = y1;
         st.prim.y2 = y2;
-        if (st.metrics && st.metrics[0]) {
-          st.metrics[0].val = `${G.fmt(Math.abs(y2 - y1))} mm`;
-        }
-        if (st.guide && st.guide.perp) {
-          st.guide.perp.a = { x: x1, y: y0 };
-          st.guide.perp.b = { x: x2, y: y0 };
-        }
       }
     });
     return sol;
   }
 
-  return { create, expandBBoxByPrim, computeStepsBBox, trimAxesToContent };
+  // Brojevi uz korak uvijek dolaze iz primitiva koji se stvarno crta
+  function metricsOf(p) {
+    const mm = v => `${G.fmt(v)} mm`;
+    const at = (x, y) => `X=${mm(x)}, Y=${mm(G.A3_H - y)}`;
+    if (p.type === 'point') {
+      return [{ label: 'Od lijevog ruba A3', val: mm(p.x) }, { label: 'Od donjeg ruba A3', val: mm(G.A3_H - p.y) }];
+    }
+    if (p.type === 'line') {
+      return [
+        { label: 'Dužina na papiru', val: mm(Math.hypot(p.x2 - p.x1, p.y2 - p.y1)) },
+        { label: 'Ugao linije', val: `${G.fmt(G.rad2deg(Math.atan2(p.y1 - p.y2, p.x2 - p.x1)))}°` },
+        { label: 'Početak (A3)', val: at(p.x1, p.y1) },
+        { label: 'Kraj (A3)', val: at(p.x2, p.y2) }
+      ];
+    }
+    if (p.type === 'arc') {
+      return [
+        { label: 'Otvor šestara (r)', val: mm(p.r) },
+        { label: 'Igla šestara (A3)', val: at(p.cx, p.cy) },
+        { label: 'Kraj luka (A3)', val: at(p.x2, p.y2) }
+      ];
+    }
+    if (p.type === 'circle') {
+      return [{ label: 'Poluprečnik (r)', val: mm(p.r) }, { label: 'Centar (A3)', val: at(p.cx, p.cy) }];
+    }
+    if (p.type === 'ellipse') {
+      return [
+        { label: 'Velika poluosa (a)', val: mm(Math.max(p.rx, p.ry)) },
+        { label: 'Mala poluosa (b)', val: mm(Math.min(p.rx, p.ry)) },
+        { label: 'Centar (A3)', val: at(p.cx, p.cy) },
+        { label: 'Nagib ose', val: `${G.fmt(-p.rotDeg)}°` }
+      ];
+    }
+    return [{ label: 'Tačaka na krivulji', val: String(p.pts.length) }];
+  }
+
+  return { create, metricsOf, expandBBoxByPrim, computeStepsBBox, trimAxesToContent };
 })();

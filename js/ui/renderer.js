@@ -28,7 +28,7 @@ window.KGRenderer = (function () {
       steps: [],
       currentStep: 0,
       meta: { title: 'Konstruktivna geometrija', origin: { ox: 180, oy: 150 } },
-      opts: { showGrid: true, showBorder: true, dimPrev: false, showTools: true },
+      opts: { showGrid: true, showBorder: true, dimPrev: false, showTools: true, animate: true, speed: 1 },
       vb: { x: -12, y: -12, w: G.A3_W + 24, h: G.A3_H + 24 },
       viewMode: 'focus', // 'focus' | 'fit' | 'custom'
       dragging: false,
@@ -61,21 +61,15 @@ window.KGRenderer = (function () {
     const filter = el('filter', { id: 'active-glow', x: '-20%', y: '-20%', width: '140%', height: '140%' }, defs);
     el('feDropShadow', { dx: 0, dy: 0, stdDeviation: 0.9, 'flood-color': '#e11d48', 'flood-opacity': 0.45 }, filter);
 
-    // Arrowhead marker for amber measurement transfer arrows
-    const arrowMark = el('marker', {
-      id: 'amber-arrow', viewBox: '0 0 10 10', refX: 8, refY: 5,
-      markerWidth: 4.5, markerHeight: 4.5, orient: 'auto-start-reverse'
-    }, defs);
-    el('path', { d: 'M 0 1.5 L 10 5 L 0 8.5 z', fill: '#d97706' }, arrowMark);
-
     // Layer groups (strict z-order)
     const gPaper = el('g', { id: 'layer-paper' }, svg);
     const gGrid = el('g', { id: 'layer-grid' }, svg);
     const gBorder = el('g', { id: 'layer-border' }, svg);
+    const gRefs = el('g', { id: 'layer-refs' }, svg);
     const gPrev = el('g', { id: 'layer-prev' }, svg);
     const gLabels = el('g', { id: 'layer-labels' }, svg);
-    const gTools = el('g', { id: 'layer-tools', class: 'layer-tools' }, svg);
     const gActive = el('g', { id: 'layer-active' }, svg);
+    const gTools = el('g', { id: 'layer-tools', class: 'layer-tools', 'pointer-events': 'none' }, svg);
 
     hostEl.innerHTML = '';
     hostEl.appendChild(svg);
@@ -244,340 +238,85 @@ window.KGRenderer = (function () {
       const container = isActive ? gActive : gPrev;
       const attrs = styleAttrs(p.style, isActive);
 
-      if (p.type === 'line') {
-        el('line', Object.assign({
-          x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2,
-          class: isActive ? 'svg-active-stroke' : ''
-        }, attrs), container);
-
-        if (isActive) {
-          for (const pt of [{ x: p.x1, y: p.y1 }, { x: p.x2, y: p.y2 }]) {
-            el('circle', { cx: pt.x, cy: pt.y, r: 1.0, fill: '#e11d48', stroke: '#ffffff', 'stroke-width': 0.35 }, gActive);
-          }
-        }
-        if (p.label) {
-          renderLabel(p.x2, p.y2, p.label, isActive, { dx: 1.8, dy: -1.6 });
-        }
-      } else if (p.type === 'point') {
-        const r = isActive ? 1.45 : (p.style === 'origin' ? 1.1 : 0.85);
-        const fill = isActive ? '#e11d48' : (p.style === 'origin' ? '#0f172a' : '#1d4ed8');
+      const dot = (x, y, r = 1) => el('circle', { cx: x, cy: y, r, fill: '#e11d48', stroke: '#ffffff', 'stroke-width': 0.35 }, gActive);
+      if (p.type === 'point') {
+        const tick = p.style === 'tick';
         el('circle', {
-          cx: p.x, cy: p.y, r,
-          fill, stroke: '#ffffff', 'stroke-width': 0.35
+          cx: p.x, cy: p.y, r: isActive ? 1.45 : tick ? 0.55 : p.style === 'origin' ? 1.1 : 0.85,
+          fill: isActive ? '#e11d48' : p.style === 'origin' ? '#0f172a' : tick ? '#64748b' : '#1d4ed8', stroke: '#ffffff', 'stroke-width': 0.35
         }, container);
-        if (isActive) {
-          el('circle', {
-            cx: p.x, cy: p.y, r: 3.4,
-            fill: 'none', stroke: '#e11d48', 'stroke-width': 0.45, 'stroke-dasharray': '1.2 1.0'
-          }, gActive);
-        }
-        if (p.label) {
-          renderLabel(p.x, p.y, p.label, isActive, { dx: 2.0, dy: -1.8 });
-        }
+        if (isActive) el('circle', { cx: p.x, cy: p.y, r: 3.4, fill: 'none', stroke: '#e11d48', 'stroke-width': 0.45, 'stroke-dasharray': '1.2 1.0' }, gActive);
+        renderLabel(p.x, p.y, p.label, isActive);
+        return;
+      }
+      el(...shapeOf(p, attrs), container);
+      if (p.type === 'line') {
+        if (isActive) { dot(p.x1, p.y1); dot(p.x2, p.y2); }
+        renderLabel(p.x2, p.y2, p.label, isActive);
       } else if (p.type === 'arc') {
-        const d = `M ${p.x1} ${p.y1} A ${p.r} ${p.r} 0 ${p.largeArc} ${p.sweep} ${p.x2} ${p.y2}`;
-        el('path', Object.assign({ d, fill: 'none', class: isActive ? 'svg-active-stroke' : '' }, attrs), container);
-        if (isActive) {
-          el('line', { x1: p.cx, y1: p.cy, x2: p.x2, y2: p.y2, stroke: '#fb7185', 'stroke-width': 0.35, 'stroke-dasharray': '1.5 1.2' }, gActive);
-          el('circle', { cx: p.cx, cy: p.cy, r: 1.2, fill: '#ffffff', stroke: '#e11d48', 'stroke-width': 0.5 }, gActive);
-          el('circle', { cx: p.x2, cy: p.y2, r: 1.0, fill: '#e11d48' }, gActive);
-        }
-        if (p.label) {
-          renderLabel(p.x2, p.y2, p.label, isActive, { dx: 2.0, dy: -1.5 });
-        }
-      } else if (p.type === 'circle') {
-        el('circle', Object.assign({ cx: p.cx, cy: p.cy, r: p.r, fill: 'none' }, attrs), container);
-        if (isActive) {
-          el('circle', { cx: p.cx, cy: p.cy, r: 1.2, fill: '#ffffff', stroke: '#e11d48', 'stroke-width': 0.5 }, gActive);
-          el('line', { x1: p.cx, y1: p.cy, x2: p.cx + p.r, y2: p.cy, stroke: '#fb7185', 'stroke-width': 0.35, 'stroke-dasharray': '1.5 1.2' }, gActive);
-        }
-        if (p.label) {
-          renderLabel(p.cx + p.r * 0.72, p.cy - p.r * 0.72, p.label, isActive);
-        }
-      } else if (p.type === 'ellipse') {
-        el('ellipse', Object.assign({
-          cx: p.cx, cy: p.cy, rx: p.rx, ry: p.ry,
-          transform: `rotate(${p.rotDeg || 0} ${p.cx} ${p.cy})`,
-          fill: 'none'
-        }, attrs), container);
-        if (isActive) {
-          el('circle', { cx: p.cx, cy: p.cy, r: 1.1, fill: '#ffffff', stroke: '#e11d48', 'stroke-width': 0.45 }, gActive);
-        }
-        if (p.label) {
-          renderLabel(p.cx, p.cy - p.ry, p.label, isActive);
-        }
-      } else if (p.type === 'path' && Array.isArray(p.pts) && p.pts.length >= 2) {
-        const pts = p.pts;
-        let d = `M ${pts[0].x} ${pts[0].y}`;
-        for (let i = 1; i < pts.length; i++) {
-          d += ` L ${pts[i].x} ${pts[i].y}`;
-        }
-        if (p.closed) d += ' Z';
-        el('path', Object.assign({
-          d, fill: 'none', 'stroke-linejoin': 'round',
-          class: isActive ? 'svg-active-stroke' : ''
-        }, attrs), container);
-        if (isActive) {
-          el('circle', { cx: pts[0].x, cy: pts[0].y, r: 1.0, fill: '#e11d48', stroke: '#ffffff', 'stroke-width': 0.35 }, gActive);
-          const last = pts[pts.length - 1];
-          el('circle', { cx: last.x, cy: last.y, r: 1.0, fill: '#e11d48', stroke: '#ffffff', 'stroke-width': 0.35 }, gActive);
-        }
-        if (p.label) {
-          const mid = pts[Math.floor(pts.length / 2)];
-          renderLabel(mid.x, mid.y, p.label, isActive, { dx: 2.0, dy: -1.8 });
-        }
-      }
+        if (isActive) dot(p.x2, p.y2);
+        renderLabel(p.x2, p.y2, p.label, isActive);
+      } else if (p.type === 'circle') renderLabel(p.cx + p.r * 0.72, p.cy - p.r * 0.72, p.label, isActive);
+      else if (p.type === 'ellipse') renderLabel(p.cx, p.cy - p.ry, p.label, isActive);
+      else { const m = p.pts[Math.floor(p.pts.length / 2)]; renderLabel(m.x, m.y, p.label, isActive); }
     }
 
-    // ==================== VISUAL DRAFTING TOOLS (COMPASS, RULER, TRANSFER) ====================
-    function drawBadgePill(x, y, text, bgColor, textColor, parent) {
-      if (!text || !isFinite(x) || !isFinite(y)) return;
-      const w = Math.max(10, text.length * 1.95 + 4.2);
-      const h = 5.4;
-      el('rect', {
-        x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 1.8,
-        fill: bgColor, stroke: '#ffffff', 'stroke-width': 0.4
-      }, parent);
-      const t = el('text', {
-        x, y: y + 1.15, fill: textColor || '#ffffff',
-        'font-size': 2.85, 'font-weight': 700, 'text-anchor': 'middle',
-        'font-family': 'ui-monospace, SFMono-Regular, monospace'
-      }, parent);
-      t.textContent = text;
+    // ==================== PRIBOR I ANIMACIJA KORAKA ====================
+    const tools = window.KGTools.create(gTools, el);
+
+    // Koraci na koje se poziva "odakle je uzeto", istaknuti žuto ispod aktivnog poteza
+    function drawRefs(list, strong) {
+      gRefs.innerHTML = '';
+      list.forEach(i => {
+        const st = state.steps[i - 1];
+        if (!st || i >= state.currentStep) return;
+        const p = st.prim, a = { stroke: '#f59e0b', 'stroke-width': strong ? 1.9 : 1.1, opacity: strong ? 0.95 : 0.55, fill: 'none', 'stroke-linecap': 'round' };
+        if (p.type === 'point') el('circle', Object.assign({ cx: p.x, cy: p.y, r: strong ? 3.4 : 2.4 }, a), gRefs);
+        else el(...shapeOf(p, a), gRefs);
+      });
     }
 
-    // Sleek miniature metallic drafting compass planted at (cx,cy) with pencil at (tx,ty)
-    function drawMiniCompass(cx, cy, tx, ty) {
-      const dist = G.dist2({ x: cx, y: cy }, { x: tx, y: ty });
-      if (!isFinite(dist) || dist < 1.2) return;
-      const u = G.norm2({ x: tx - cx, y: ty - cy });
-      let perp = G.perp2(u);
-      // Prefer hinge rising upward (-y in SVG) so it reads like a real handheld compass
-      if (perp.y > 0) perp = G.scale2(perp, -1);
-
-      const mid = { x: (cx + tx) / 2, y: (cy + ty) / 2 };
-      const legH = G.clamp(dist * 0.72, 13, 30);
-      const hinge = G.add2(mid, G.scale2(perp, legH));
-      const handleTop = G.add2(hinge, G.scale2(perp, 5.2));
-
-      const g = el('g', { class: 'tool-compass', opacity: 0.94 }, gTools);
-
-      // Soft shadow beneath legs
-      el('line', { x1: cx + 0.6, y1: cy + 0.8, x2: hinge.x + 0.6, y2: hinge.y + 0.8, stroke: 'rgba(15,23,42,0.18)', 'stroke-width': 1.5, 'stroke-linecap': 'round' }, g);
-      el('line', { x1: tx + 0.6, y1: ty + 0.8, x2: hinge.x + 0.6, y2: hinge.y + 0.8, stroke: 'rgba(15,23,42,0.18)', 'stroke-width': 1.5, 'stroke-linecap': 'round' }, g);
-
-      // Steel needle leg (center -> hinge)
-      el('line', { x1: cx, y1: cy, x2: hinge.x, y2: hinge.y, stroke: '#334155', 'stroke-width': 1.15, 'stroke-linecap': 'round' }, g);
-      el('line', { x1: cx, y1: cy, x2: hinge.x, y2: hinge.y, stroke: '#cbd5e1', 'stroke-width': 0.42, 'stroke-linecap': 'round' }, g);
-
-      // Pencil leg (hinge -> tip)
-      el('line', { x1: hinge.x, y1: hinge.y, x2: tx, y2: ty, stroke: '#1e293b', 'stroke-width': 1.15, 'stroke-linecap': 'round' }, g);
-      el('line', { x1: hinge.x, y1: hinge.y, x2: tx, y2: ty, stroke: '#f43f5e', 'stroke-width': 0.45, 'stroke-linecap': 'round' }, g);
-
-      // Top handle stem & hinge wheel
-      el('line', { x1: hinge.x, y1: hinge.y, x2: handleTop.x, y2: handleTop.y, stroke: '#0f172a', 'stroke-width': 1.4, 'stroke-linecap': 'round' }, g);
-      el('circle', { cx: hinge.x, cy: hinge.y, r: 2.1, fill: '#f8fafc', stroke: '#0f172a', 'stroke-width': 0.7 }, g);
-      el('circle', { cx: hinge.x, cy: hinge.y, r: 0.7, fill: '#e11d48' }, g);
-
-      // Needle target ring & pencil dot
-      el('circle', { cx, cy, r: 1.5, fill: 'none', stroke: '#0f172a', 'stroke-width': 0.45 }, g);
-      el('circle', { cx: tx, cy: ty, r: 0.95, fill: '#e11d48', stroke: '#ffffff', 'stroke-width': 0.3 }, g);
-
-      // Crisp span badge cleanly above compass handle so it never overlaps the target point
-      const labelPos = G.add2(handleTop, G.scale2(perp, 4.2));
-      drawBadgePill(labelPos.x, labelPos.y, `r = ${G.fmt(dist)} mm`, '#0f172a', '#fde68a', g);
+    function shapeOf(p, attrs) {
+      if (p.type === 'line') return ['line', Object.assign({ x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2 }, attrs)];
+      if (p.type === 'arc') return ['path', Object.assign({ d: `M ${p.x1} ${p.y1} A ${p.r} ${p.r} 0 ${p.largeArc} ${p.sweep} ${p.x2} ${p.y2}`, fill: 'none' }, attrs)];
+      if (p.type === 'circle') return ['circle', Object.assign({ cx: p.cx, cy: p.cy, r: p.r, fill: 'none' }, attrs)];
+      if (p.type === 'ellipse') return ['ellipse', Object.assign({ cx: p.cx, cy: p.cy, rx: p.rx, ry: p.ry, transform: `rotate(${p.rotDeg || 0} ${p.cx} ${p.cy})`, fill: 'none' }, attrs)];
+      return ['path', Object.assign({ d: `M ${p.pts.map(q => `${q.x} ${q.y}`).join(' L ')}${p.closed ? ' Z' : ''}`, fill: 'none', 'stroke-linejoin': 'round' }, attrs)];
     }
 
-    // Translucent miniature drafting ruler tucked flush alongside active line
-    function drawMiniRuler(a, b) {
-      const len = G.dist2(a, b);
-      if (!isFinite(len) || len < 4) return;
-      const u = G.norm2(G.sub2(b, a));
-      let n = G.perp2(u);
-      // Place ruler slightly below/outside line
-      if (n.y < 0) n = G.scale2(n, -1);
-
-      const pad = 2.5;
-      const rLen = Math.min(len + pad * 2, 76);
-      const mid = G.mid2(a, b);
-      const rStart = G.sub2(mid, G.scale2(u, rLen / 2));
-      const rEnd = G.add2(mid, G.scale2(u, rLen / 2));
-      const thick = 5.4;
-
-      const p1 = G.add2(rStart, G.scale2(n, 0.7));
-      const p2 = G.add2(rEnd, G.scale2(n, 0.7));
-      const p3 = G.add2(p2, G.scale2(n, thick));
-      const p4 = G.add2(p1, G.scale2(n, thick));
-
-      const g = el('g', { class: 'tool-ruler', opacity: 0.88 }, gTools);
-      el('polygon', {
-        points: `${p1.x},${p1.y} ${p2.x},${p2.y} ${p3.x},${p3.y} ${p4.x},${p4.y}`,
-        fill: 'rgba(14, 165, 233, 0.14)',
-        stroke: '#0284c7',
-        'stroke-width': 0.38
-      }, g);
-
-      // Millimeter ticks along ruler edge
-      const step = 3;
-      const tickParts = [];
-      for (let d = 2; d <= rLen - 2; d += step) {
-        const base = G.add2(p1, G.scale2(u, d));
-        const tH = (Math.round(d / step) % 2 === 0) ? 2.1 : 1.25;
-        const tip = G.add2(base, G.scale2(n, tH));
-        tickParts.push(`M${base.x.toFixed(2)},${base.y.toFixed(2)} L${tip.x.toFixed(2)},${tip.y.toFixed(2)}`);
-      }
-      if (tickParts.length) {
-        el('path', { d: tickParts.join(' '), stroke: '#0369a1', 'stroke-width': 0.25, fill: 'none' }, g);
-      }
-    }
-
-    // Highlight source measurement segment in Amber + curved transfer arrow to target!
-    function drawSourceMeasure(measure, activeStep) {
-      if (!measure || !measure.a || !measure.b) return;
-      const a = measure.a, b = measure.b;
-      const len = G.dist2(a, b);
-      if (!isFinite(len) || len < 0.4) return;
-      const u = G.norm2(G.sub2(b, a));
-      const n = G.perp2(u);
-      const g = el('g', { class: 'tool-measure' }, gTools);
-
-      // Caliper highlight on source segment
-      el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: '#f59e0b', 'stroke-width': 1.25, 'stroke-linecap': 'round', opacity: 0.9 }, g);
-      // Caliper end ticks
-      for (const pt of [a, b]) {
-        const t1 = G.sub2(pt, G.scale2(n, 2.2));
-        const t2 = G.add2(pt, G.scale2(n, 2.2));
-        el('line', { x1: t1.x, y1: t1.y, x2: t2.x, y2: t2.y, stroke: '#b45309', 'stroke-width': 0.55 }, g);
-      }
-
-      const midSrc = G.mid2(a, b);
-      const pillPos = G.add2(midSrc, G.scale2(n, n.y <= 0 ? 4.8 : -4.8));
-      const lblText = measure.label || `UZMI: ${G.fmt(len)} mm`;
-      drawBadgePill(pillPos.x, pillPos.y, lblText, '#b45309', '#fffbeb', g);
-
-      // Curved transfer arrow from source midpoint -> destination midpoint
-      let dst = measure.to || null;
-      if (!dst && activeStep && activeStep.prim) {
-        const p = activeStep.prim;
-        if (p.type === 'line') dst = G.mid2({ x: p.x1, y: p.y1 }, { x: p.x2, y: p.y2 });
-        else if (p.type === 'point') dst = { x: p.x, y: p.y };
-        else if (p.type === 'arc') dst = { x: p.x2, y: p.y2 };
-      }
-      if (dst && G.dist2(midSrc, dst) > 5) {
-        const midArrow = G.mid2(midSrc, dst);
-        const dirAD = G.norm2(G.sub2(dst, midSrc));
-        const bow = Math.min(20, G.dist2(midSrc, dst) * 0.22);
-        let bend = G.perp2(dirAD);
-        if (bend.y > 0) bend = G.scale2(bend, -1);
-        const ctrl = G.add2(midArrow, G.scale2(bend, bow));
-        el('path', {
-          d: `M ${midSrc.x.toFixed(2)} ${midSrc.y.toFixed(2)} Q ${ctrl.x.toFixed(2)} ${ctrl.y.toFixed(2)} ${dst.x.toFixed(2)} ${dst.y.toFixed(2)}`,
-          fill: 'none', stroke: '#d97706', 'stroke-width': 0.65,
-          'stroke-dasharray': '2.4 1.6', 'marker-end': 'url(#amber-arrow)'
-        }, g);
-      }
-
-      // If compass transfer, also show mini compass at destination!
-      if (measure.tool === 'compass' && measure.destA && measure.destB) {
-        drawMiniCompass(measure.destA.x, measure.destA.y, measure.destB.x, measure.destB.y);
-      }
-    }
-
-    // Highlight reference parallel line in Blueprint Cobalt with || symbol
-    function drawParallelGuide(par) {
-      if (!par || !par.a || !par.b) return;
-      const dist = G.dist2(par.a, par.b);
-      if (!isFinite(dist) || dist < 1) return;
-      const g = el('g', { class: 'tool-parallel' }, gTools);
-      el('line', {
-        x1: par.a.x, y1: par.a.y, x2: par.b.x, y2: par.b.y,
-        stroke: '#0284c7', 'stroke-width': 1.2, 'stroke-linecap': 'round', opacity: 0.85
-      }, g);
-      const mid = G.mid2(par.a, par.b);
-      const u = G.norm2(G.sub2(par.b, par.a));
-      const n = G.perp2(u);
-      const badgePos = G.add2(mid, G.scale2(n, n.y <= 0 ? 4.8 : -4.8));
-      drawBadgePill(badgePos.x, badgePos.y, par.label || '∥', '#0369a1', '#e0f2fe', g);
-    }
-
-    // Draw right-angle square ∟ & translucent drafting triangle at perpendicular foot
-    function drawPerpGuide(perp, activeStep) {
-      if (!perp || !perp.at || !perp.a || !perp.b) return;
-      const g = el('g', { class: 'tool-perp' }, gTools);
-      // Subtle highlight along base axis near foot
-      const uBase = G.norm2(G.sub2(perp.b, perp.a));
-      const segA = G.sub2(perp.at, G.scale2(uBase, 14));
-      const segB = G.add2(perp.at, G.scale2(uBase, 14));
-      el('line', { x1: segA.x, y1: segA.y, x2: segB.x, y2: segB.y, stroke: '#0284c7', 'stroke-width': 0.9, opacity: 0.78 }, g);
-
-      // Determine active ray direction from foot
-      let uRay = G.perp2(uBase);
-      if (activeStep && activeStep.prim && activeStep.prim.type === 'line') {
-        const p = activeStep.prim;
-        const farPt = G.dist2(perp.at, { x: p.x1, y: p.y1 }) > G.dist2(perp.at, { x: p.x2, y: p.y2 })
-          ? { x: p.x1, y: p.y1 } : { x: p.x2, y: p.y2 };
-        if (G.dist2(perp.at, farPt) > 0.5) uRay = G.norm2(G.sub2(farPt, perp.at));
-      }
-
-      // Crisp 2.8mm right-angle square ∟
-      const sq = 2.8;
-      const c1 = G.add2(perp.at, G.scale2(uBase, sq));
-      const c2 = G.add2(c1, G.scale2(uRay, sq));
-      const c3 = G.add2(perp.at, G.scale2(uRay, sq));
-      el('path', {
-        d: `M ${c1.x} ${c1.y} L ${c2.x} ${c2.y} L ${c3.x} ${c3.y}`,
-        fill: 'rgba(14,165,233,0.16)', stroke: '#0284c7', 'stroke-width': 0.48
-      }, g);
-
-      // Sleek translucent miniature set-square (drafting triangle)
-      const triA = G.add2(perp.at, G.scale2(uBase, 10));
-      const triB = G.add2(perp.at, G.scale2(uRay, 14));
-      el('polygon', {
-        points: `${perp.at.x},${perp.at.y} ${triA.x},${triA.y} ${triB.x},${triB.y}`,
-        fill: 'rgba(14, 165, 233, 0.11)',
-        stroke: '#0284c7',
-        'stroke-width': 0.32,
-        'stroke-dasharray': '1.6 1.0'
-      }, g);
-    }
-
-    function renderActiveTools(step) {
-      gTools.innerHTML = '';
-      if (!state.opts.showTools || !step) return;
-      const p = step.prim;
-      const guide = step.guide || {};
-
-      if (guide.parallel) drawParallelGuide(guide.parallel);
-      if (guide.perp) drawPerpGuide(guide.perp, step);
-      if (guide.measure) drawSourceMeasure(guide.measure, step);
-
-      if (p.type === 'arc') {
-        drawMiniCompass(p.cx, p.cy, p.x2, p.y2);
-      } else if (p.type === 'circle') {
-        drawMiniCompass(p.cx, p.cy, p.cx + p.r * 0.78, p.cy - p.r * 0.62);
-      } else if (p.type === 'line' && (guide.tool === 'ruler' || guide.parallel)) {
-        drawMiniRuler({ x: p.x1, y: p.y1 }, { x: p.x2, y: p.y2 });
-      }
-    }
-
-    function renderSteps() {
+    function renderSteps(animate) {
+      tools.clear();
       gPrev.innerHTML = '';
       gLabels.innerHTML = '';
       gActive.innerHTML = '';
-      gTools.innerHTML = '';
-
+      gRefs.innerHTML = '';
       gPrev.setAttribute('opacity', state.opts.dimPrev ? '0.32' : '1');
       gLabels.setAttribute('opacity', state.opts.dimPrev ? '0.42' : '1');
+      drawBorder();
 
       const n = Math.min(state.currentStep, state.steps.length);
-      for (let i = 0; i < n - 1; i++) {
-        renderPrimitive(state.steps[i], false);
+      for (let i = 0; i < n - 1; i++) renderPrimitive(state.steps[i], false);
+      if (n < 1) return;
+      const step = state.steps[n - 1];
+      drawRefs(step.refs || [], false);
+      const finish = () => { gActive.innerHTML = ''; renderPrimitive(step, true); };
+      if (!animate || !state.opts.animate) {
+        finish();
+        if (state.opts.showTools) tools.still(step);
+        return;
       }
-      if (n >= 1) {
-        renderPrimitive(state.steps[n - 1], true);
-        renderActiveTools(state.steps[n - 1]);
-      }
-      drawBorder();
+      // Dok animacija traje vidi se samo već nacrtani dio linije
+      const point = step.prim.type === 'point';
+      const live = point ? null : el(...shapeOf(step.prim, { stroke: '#e11d48', 'stroke-width': 0.8, 'stroke-linecap': 'butt', pathLength: 1, 'stroke-dasharray': '0 2' }), gActive);
+      let shown = false;
+      tools.play(step, state.opts.speed, t => {
+        if (live) live.setAttribute('stroke-dasharray', `${t} 2`);
+        else if (t >= 1 && !shown) { shown = true; finish(); }
+      }, () => {
+        finish();
+        if (!state.opts.showTools) tools.clear();
+        if (cb.onStepDrawn) cb.onStepDrawn();
+      });
     }
 
     function computeDrawingBBox() {
@@ -866,6 +605,7 @@ window.KGRenderer = (function () {
 
     function exportSVG(filename) {
       const clone = svg.cloneNode(true);
+      clone.querySelectorAll('#layer-tools, #layer-refs').forEach(n => n.remove());   // na papir ide crtež, ne pribor
       clone.setAttribute('xmlns', SVG_NS);
       clone.setAttribute('width', `${G.A3_W}mm`);
       clone.setAttribute('height', `${G.A3_H}mm`);
@@ -897,9 +637,16 @@ window.KGRenderer = (function () {
         renderSteps();
         focusDrawing();
       },
-      setStep(n) {
+      setStep(n, animate) {
         state.currentStep = G.clamp(n, 0, state.steps.length);
-        renderSteps();
+        renderSteps(animate);
+      },
+      replay() { renderSteps(true); },
+      isAnimating: () => tools.isPlaying(),
+      // Istakni jedan raniji korak (null = opet svi na koje se aktivni poziva)
+      highlight(i) {
+        const st = state.steps[state.currentStep - 1];
+        drawRefs(i ? [i] : (st && st.refs) || [], Boolean(i));
       },
       setOptions(partial) {
         Object.assign(state.opts, partial || {});
